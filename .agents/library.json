@@ -1,0 +1,19 @@
+{
+  "schema": 3,
+  "slug": "shittygameapp",
+  "skills": {
+    "categories": [
+      "infra-devops",
+      "testing"
+    ],
+    "include": []
+  },
+  "agents": {
+    "categories": [],
+    "include": []
+  },
+  "mcp": {
+    "categories": [],
+    "include": []
+  }
+}
