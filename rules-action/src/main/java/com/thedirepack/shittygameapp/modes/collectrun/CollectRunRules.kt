@@ -44,7 +44,7 @@ internal object CollectRunRules {
         return dx * dx + dy * dy
     }
 
-    fun cellOf(position: Double): Int = floor(position).toInt()
+    fun cellOf(position: Double): Int = floorCell(position)
 
     fun cellOf(x: Double, y: Double): Cell = Cell(cellOf(x), cellOf(y))
 

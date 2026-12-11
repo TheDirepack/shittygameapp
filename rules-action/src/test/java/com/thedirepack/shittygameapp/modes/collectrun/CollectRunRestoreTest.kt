@@ -122,4 +122,50 @@ class CollectRunRestoreTest {
             mode.create(level, wrongSize)
         }
     }
+
+    @Test
+    fun `restoring mid-witness from a generated level reproduces the remaining trajectory`() {
+        val generator = CollectRunGenerator()
+        val level = generator.generate(555L, 2)
+
+        // Full replay, recording the state after every Work step.
+        val fullReplay = mode.create(level) as CollectRunController
+        val fullTrace = mutableListOf<CollectRunState>()
+        for (step in level.witness) {
+            when (step) {
+                is com.thedirepack.shittygameapp.core.GameWitnessStep.Action -> fullReplay.dispatch(step.action)
+                com.thedirepack.shittygameapp.core.GameWitnessStep.Work -> {
+                    fullReplay.step()
+                    fullTrace.add(fullReplay.state)
+                }
+            }
+        }
+        assertEquals(Outcome.WON, fullReplay.state.outcome)
+
+        // Rewind to halfway through the witness and finish from the snapshot.
+        val rewound = mode.create(level) as CollectRunController
+        val halfIndex = level.witness.size / 2
+        for (step in level.witness.take(halfIndex)) {
+            when (step) {
+                is com.thedirepack.shittygameapp.core.GameWitnessStep.Action -> rewound.dispatch(step.action)
+                com.thedirepack.shittygameapp.core.GameWitnessStep.Work -> rewound.step()
+            }
+        }
+        val snapshot = rewound.state
+        val restored = mode.create(level, snapshot) as CollectRunController
+        assertEquals(snapshot, restored.state)
+
+        val restoredTrace = mutableListOf<CollectRunState>()
+        for (step in level.witness.drop(halfIndex)) {
+            when (step) {
+                is com.thedirepack.shittygameapp.core.GameWitnessStep.Action -> restored.dispatch(step.action)
+                com.thedirepack.shittygameapp.core.GameWitnessStep.Work -> {
+                    restored.step()
+                    restoredTrace.add(restored.state)
+                }
+            }
+        }
+        assertEquals(fullTrace.takeLast(restoredTrace.size), restoredTrace)
+        assertEquals(Outcome.WON, restored.state.outcome)
+    }
 }

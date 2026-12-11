@@ -2,6 +2,7 @@ package com.thedirepack.shittygameapp.modes.collectrun
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -93,5 +94,31 @@ class CollectRunRulesTest {
         val (pickups, events) = CollectRunRules.collectInRange(state)
         assertEquals(listOf(false, true, true), pickups.map { it.collected })
         assertEquals(listOf("near1", "near2"), events.map { it.pickupId })
+    }
+
+    @Test
+    fun `sealed off cells are unreachable so impossible spawns cannot be generated inside`() {
+        // Wall the whole x=2 column of a 5x5 board: everything at x>=3 is a sealed pocket.
+        val walls = setOf(Cell(2, 0), Cell(2, 1), Cell(2, 2), Cell(2, 3), Cell(2, 4))
+        val reachable = CollectRunPathing.reachable(5, 5, walls, Cell(1, 1))
+
+        assertTrue(Cell(3, 3) !in reachable)
+        assertTrue(Cell(4, 4) !in reachable)
+        assertTrue(setOf(Cell(1, 1), Cell(0, 0)).all { it in reachable })
+        // The generator's acceptance condition rejects any layout whose pickup cell would be
+        // unreachable, so this predicate is what makes impossible spawns unreachable by construction.
+    }
+
+    @Test
+    fun `nearestPath finds an orthogonal route and never returns diagonal steps`() {
+        val path = CollectRunPathing.nearestPath(5, 5, emptySet(), Cell(1, 1), setOf(Cell(3, 3)))
+        assertNotNull(path)
+        assertEquals(4, path!!.size)
+        var cursor = Cell(1, 1)
+        for (cell in path) {
+            requireNotNull(CollectRunPathing.directionBetween(cursor, cell))
+            cursor = cell
+        }
+        assertEquals(Cell(3, 3), cursor)
     }
 }
