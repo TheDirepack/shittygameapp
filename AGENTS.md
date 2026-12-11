@@ -12,12 +12,12 @@ Native Android app. Keep the implementation in Kotlin and Jetpack Compose Materi
 
 ## Scope and verification
 
-Keep the frontend minimal until the user supplies the project plan. Do not create placeholder backend modules, tests, or gameplay systems.
+Keep the frontend minimal. Put deterministic game rules and generation in pure Kotlin modules, with one capability per file and interchangeable strategies behind the contracts in `docs/PROTOTYPE_API.md`. Canonical mechanics are shared: `docs/MECHANICS_API.md` owns grid/drop/merge and transfer/dispatch/transport boundaries, and game modes provide only policies and composition. `docs/GAME_MODES.md` and `docs/SESSION_API.md` define mode and registry contracts. Do not create duplicate private implementations of a shared mechanic or placeholder menu entries.
 
-Verify the starter shell with:
+Verify the prototype with:
 
 ```bash
-./gradlew lintDebug assembleDebug
+./gradlew :game-core:test :level-generation:test :media:test :wfc:test :mechanics-grid:test :mechanics-drop:test :mechanics-merge:test :mechanics-transfer:test :mechanics-dispatch:test :mechanics-transport:test :rules-board:test :rules-flow:test :rules-action:test :session:test :verification:test :app:lintDebug :app:assembleDebug
 ```
 
 ## Subagents

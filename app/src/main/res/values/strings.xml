@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Shitty Game App</string>
-    <string name="home_message">A very serious game, eventually.</string>
+    <string name="level_title">Level %1$d</string>
+    <string name="pixels_remaining">%1$d pixels left</string>
+    <string name="section_queue">Queue</string>
+    <string name="queue_hint">Tap the glowing front source to send it.</string>
+    <string name="section_slots">Active slots</string>
+    <string name="auto_on">Auto: on</string>
+    <string name="auto_off">Auto: off</string>
+    <string name="step_now">Step</string>
+    <string name="restart">Restart</string>
+    <string name="next_level">Next level</string>
+    <string name="outcome_won">Cleared!</string>
+    <string name="outcome_lost">No moves left</string>
 </resources>
