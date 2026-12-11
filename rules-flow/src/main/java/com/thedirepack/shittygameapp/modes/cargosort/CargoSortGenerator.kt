@@ -53,7 +53,7 @@ class CargoSortGenerator : ModeLevelGenerator<CargoSortState, CargoSortAction> {
         val initialState = CargoSortState(
             loopSize = loopSize,
             maxBatchSize = maxBatchSize,
-            slots = List(loopSize) { 0 },
+            loop = List(loopSize) { null },
             sources = layout.entrances.mapIndexed { index, entrance ->
                 CargoSortSource(id = "source-${index + 1}", entranceSlot = entrance, queue = queues[index])
             },

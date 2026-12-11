@@ -7,16 +7,17 @@ import com.thedirepack.shittygameapp.core.Outcome
  * Immutable snapshot of a cargo_sort run.
  *
  * The loop is [loopSize] ordered slots travelled in increasing index order, wrapping from
- * the last slot back to slot 0. [slots] holds one entry per slot: 0 for empty, otherwise
- * the color of the single cargo box occupying it (loop capacity is exactly one box per
- * slot). Every tick all boxes rotate one slot forward synchronously, including a
- * completely full ring.
+ * the last slot back to slot 0. [loop] holds one entry per slot — null for empty, otherwise
+ * the single cargo box occupying it — so loop capacity is exactly one box per slot
+ * ([loopOccupancy] is the flat color view). Every tick all boxes rotate one slot forward
+ * synchronously, including a completely full ring (delegated to the canonical
+ * `SynchronousTransportMechanic`).
  *
  * Sources and receivers are fixed structures whose only mutable parts travel inside them
  * (source queues and receiver delivered counts), so this one type carries the whole game:
- * restoring a snapshot preserves loop occupancy, queues, demand, tick, and outcome
- * verbatim. Loop-only behavior: there is no dock or holding area besides the loop and the
- * source queues.
+ * restoring a snapshot preserves loop occupancy, box ids, queues, demand, tick, and
+ * outcome verbatim. Loop-only behavior: there is no dock or holding area besides the loop
+ * and the source queues.
  *
  * [outcome] is preserved verbatim on restore and is never recomputed by the controller
  * for a restored state. cargo_sort has no loss condition — a full but moving loop is not
@@ -25,12 +26,17 @@ import com.thedirepack.shittygameapp.core.Outcome
 data class CargoSortState(
     val loopSize: Int,
     val maxBatchSize: Int,
-    val slots: List<Int>,
+    val loop: List<CargoSortBox?>,
     val sources: List<CargoSortSource>,
     val receivers: List<CargoSortReceiver>,
+    val nextBoxId: Int = 0,
     val tick: Long = 0,
     override val outcome: Outcome = Outcome.RUNNING,
 ) : ModeState {
+
+    /** Color of the box on each slot, 0 for empty; same length and order as [loop]. */
+    val loopOccupancy: List<Int>
+        get() = loop.map { box -> box?.color ?: 0 }
 
     init {
         require(loopSize in MIN_LOOP_SIZE..MAX_LOOP_SIZE) {
@@ -39,8 +45,19 @@ data class CargoSortState(
         require(maxBatchSize in 1..loopSize) {
             "maxBatchSize must be in 1..loopSize ($loopSize) but was $maxBatchSize"
         }
-        require(slots.size == loopSize) { "slots must hold $loopSize entries but held ${slots.size}" }
-        require(slots.all { it >= 0 }) { "slots may only hold 0 (empty) or positive colors" }
+        require(loop.size == loopSize) { "loop must hold $loopSize entries but held ${loop.size}" }
+        require(loop.filterNotNull().map { it.id }.toSet().size == loop.count { it != null }) {
+            "in-flight box ids must be unique"
+        }
+        require(loop.all { box -> box == null || box.color >= 1 }) {
+            "loop boxes may only carry positive colors"
+        }
+        require(nextBoxId in 0..MAX_BOX_IDS) {
+            "nextBoxId must be in 0..$MAX_BOX_IDS but was $nextBoxId"
+        }
+        require(nextBoxId >= loop.count { it != null }) {
+            "nextBoxId must cover every in-flight box"
+        }
         require(tick >= 0) { "tick must be >= 0 but was $tick" }
 
         require(sources.isNotEmpty()) { "at least one source is required" }
@@ -79,7 +96,9 @@ data class CargoSortState(
         checkConservation()
 
         when (outcome) {
-            Outcome.RUNNING -> Unit // A resolver may reach the win boundary before marking WON.
+            Outcome.RUNNING -> require(!CargoSortRules.isWon(this)) {
+                "RUNNING state already satisfies the win condition"
+            }
             Outcome.WON -> require(CargoSortRules.isWon(this)) {
                 "WON state does not satisfy the win condition"
             }
@@ -90,18 +109,16 @@ data class CargoSortState(
     /** Per-color conservation: queued + in-flight cargo equals remaining receiver demand. */
     private fun checkConservation() {
         val supply = HashMap<Int, Int>()
-        for (color in slots) if (color != 0) supply.merge(color, 1, Int::plus)
+        for (box in loop) if (box != null) supply.merge(box.color, 1, Int::plus)
         for (source in sources) for (color in source.queue) supply.merge(color, 1, Int::plus)
         val remaining = HashMap<Int, Int>()
         for (receiver in receivers) {
             remaining.merge(receiver.color, receiver.demand - receiver.delivered, Int::plus)
         }
         for (color in supply.keys + remaining.keys) {
-            val supplyCount = supply[color] ?: 0
-            val remainingCount = remaining[color] ?: 0
-            require(supplyCount == remainingCount) {
+            require((supply[color] ?: 0) == (remaining[color] ?: 0)) {
                 "per-color conservation broken for color $color: " +
-                    "queued+inFlight=$supplyCount remainingDemand=$remainingCount"
+                    "queued+inFlight=${supply[color] ?: 0} remainingDemand=${remaining[color] ?: 0}"
             }
         }
     }
@@ -113,5 +130,8 @@ data class CargoSortState(
 
         /** Upper bound on a single source queue, keeping generated states bounded. */
         const val MAX_QUEUE_LENGTH = 64
+
+        /** Upper bound on the box-id counter, keeping generated states bounded. */
+        const val MAX_BOX_IDS = 1_000_000
     }
 }

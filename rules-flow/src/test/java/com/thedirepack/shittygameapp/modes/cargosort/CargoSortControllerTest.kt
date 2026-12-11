@@ -20,7 +20,7 @@ class CargoSortControllerTest {
     private fun fixtureA(): CargoSortState = CargoSortState(
         loopSize = 6,
         maxBatchSize = 2,
-        slots = List(6) { 0 },
+        loop = List(6) { null },
         sources = listOf(CargoSortSource(id = "source-1", entranceSlot = 0, queue = listOf(1, 1, 2))),
         receivers = listOf(
             CargoSortReceiver(id = "receiver-1", slot = 3, color = 1, demand = 2),
@@ -32,7 +32,7 @@ class CargoSortControllerTest {
     private fun fixtureE(): CargoSortState = CargoSortState(
         loopSize = 4,
         maxBatchSize = 2,
-        slots = List(4) { 0 },
+        loop = List(4) { null },
         sources = listOf(CargoSortSource(id = "source-1", entranceSlot = 0, queue = listOf(1, 1, 1, 1))),
         receivers = listOf(CargoSortReceiver(id = "receiver-1", slot = 2, color = 1, demand = 4)),
     )
@@ -41,7 +41,12 @@ class CargoSortControllerTest {
     private fun fixtureF(): CargoSortState = CargoSortState(
         loopSize = 4,
         maxBatchSize = 2,
-        slots = listOf(2, 2, 1, 2),
+        loop = listOf(
+            CargoSortBox("box-1", color = 2),
+            CargoSortBox("box-2", color = 2),
+            CargoSortBox("box-3", color = 1),
+            CargoSortBox("box-4", color = 2),
+        ),
         sources = listOf(
             CargoSortSource(id = "source-1", entranceSlot = 0, queue = emptyList()),
             CargoSortSource(id = "source-2", entranceSlot = 1, queue = emptyList()),
@@ -50,6 +55,7 @@ class CargoSortControllerTest {
             CargoSortReceiver(id = "receiver-1", slot = 2, color = 1, demand = 1),
             CargoSortReceiver(id = "receiver-2", slot = 3, color = 2, demand = 3),
         ),
+        nextBoxId = 4,
         tick = 7,
     )
 
@@ -57,7 +63,7 @@ class CargoSortControllerTest {
     private fun fixtureG(): CargoSortState = CargoSortState(
         loopSize = 6,
         maxBatchSize = 2,
-        slots = List(6) { 0 },
+        loop = List(6) { null },
         sources = listOf(CargoSortSource(id = "source-1", entranceSlot = 0, queue = listOf(1, 1))),
         receivers = listOf(
             CargoSortReceiver(id = "receiver-1", slot = 3, color = 1, demand = 1),
@@ -69,7 +75,7 @@ class CargoSortControllerTest {
     private fun fixtureH(): CargoSortState = CargoSortState(
         loopSize = 6,
         maxBatchSize = 2,
-        slots = List(6) { 0 },
+        loop = List(6) { null },
         sources = listOf(CargoSortSource(id = "source-1", entranceSlot = 0, queue = listOf(1, 1))),
         receivers = listOf(CargoSortReceiver(id = "receiver-1", slot = 5, color = 1, demand = 2)),
     )
@@ -78,7 +84,7 @@ class CargoSortControllerTest {
     private fun fixtureI(): CargoSortState = CargoSortState(
         loopSize = 6,
         maxBatchSize = 2,
-        slots = List(6) { 0 },
+        loop = List(6) { null },
         sources = listOf(
             CargoSortSource(id = "source-1", entranceSlot = 0, queue = emptyList()),
             CargoSortSource(id = "source-2", entranceSlot = 2, queue = listOf(1)),
@@ -131,8 +137,10 @@ class CargoSortControllerTest {
         val result = release(controller, "source-1")
         assertTrue(result.accepted)
         // Batch [1, 1]: queue front at the entrance slot 0, second box one slot behind it.
-        assertEquals(listOf(1, 0, 0, 0, 0, 1), result.state.slots)
+        assertEquals(listOf(1, 0, 0, 0, 0, 1), result.state.loopOccupancy)
+        assertEquals(listOf("box-1" to 1, "box-2" to 1), result.state.loopOccupancyBoxIds())
         assertEquals(listOf(2), result.state.sources.single().queue)
+        assertEquals(2, result.state.nextBoxId)
         assertEquals(0L, result.state.tick)
         assertEquals(Outcome.RUNNING, result.state.outcome)
         CargoSortTestSupport.assertConservation(result.state, "after first release")
@@ -178,32 +186,40 @@ class CargoSortControllerTest {
     @Test
     fun `receiver slots inside the loading zone structurally block releases`() {
         val controller = controllerOf(fixtureH())
-        val before = controller.state
         repeat(2) {
+            val before = controller.state
             val result = release(controller, "source-1")
             assertEquals(false, result.accepted)
             assertEquals(CargoSortRejection.RECEIVER_SLOT_BLOCKED, result.rejectionCode)
-            assertEquals("receiver-slot rejection must not mutate", before.copy(tick = it.toLong()), result.state)
+            assertEquals("receiver-slot rejection must not mutate", before, result.state)
             // Time passing does not help: the batch never changes shape.
             controller.step()
         }
-        assertEquals(before.copy(tick = 2L), controller.state)
+        assertEquals(2L, controller.state.tick)
+        assertEquals(listOf(1, 1), controller.state.sources.single().queue)
+        assertEquals("nothing entered the loop", 0, controller.state.nextBoxId)
     }
 
     @Test
     fun `entrance occupancy clears after the batch rotates forward`() {
         val controller = controllerOf(fixtureE())
         assertTrue(release(controller, "source-1").accepted)
-        assertEquals(listOf(1, 0, 0, 1), controller.state.slots)
+        assertEquals(listOf(1, 0, 0, 1), controller.state.loopOccupancy)
         controller.step()
         // Slot 0 is occupied again by the box that wrapped behind.
         assertEquals(CargoSortRejection.ENTRANCE_BLOCKED, release(controller, "source-1").rejectionCode)
         val afterStep2 = controller.step()
         // The first box arrived at receiver-1 and was consumed; slot 2 is empty again.
-        assertEquals(listOf(0, 1, 0, 0), afterStep2.state.slots)
+        assertEquals(listOf(0, 1, 0, 0), afterStep2.state.loopOccupancy)
         assertTrue("release succeeds once the zone is clear", release(controller, "source-1").accepted)
-        assertEquals(listOf(1, 1, 0, 1), controller.state.slots)
+        assertEquals(listOf(1, 1, 0, 1), controller.state.loopOccupancy)
         assertEquals(emptyList<Int>(), controller.state.sources.single().queue)
+        assertEquals("ids stay unique across batches", 4, controller.state.nextBoxId)
+        assertEquals(
+            "delivered ids never return and on-loop ids stay unique",
+            setOf("box-2", "box-3", "box-4"),
+            controller.state.loop.mapNotNull { it?.id }.toSet(),
+        )
     }
 
     @Test
@@ -231,13 +247,13 @@ class CargoSortControllerTest {
         val controller = controllerOf(fixtureA())
         release(controller, "source-1")
         val step1 = controller.step()
-        assertEquals(listOf(1, 1, 0, 0, 0, 0), step1.state.slots)
+        assertEquals(listOf(1, 1, 0, 0, 0, 0), step1.state.loopOccupancy)
         assertEquals(1L, step1.state.tick)
         val step2 = controller.step()
-        assertEquals(listOf(0, 1, 1, 0, 0, 0), step2.state.slots)
+        assertEquals(listOf(0, 1, 1, 0, 0, 0), step2.state.loopOccupancy)
         val step3 = controller.step()
         // The front box arrived at receiver-1 (slot 3) and was consumed in the same tick.
-        assertEquals(listOf(0, 0, 1, 0, 0, 0), step3.state.slots)
+        assertEquals(listOf(0, 0, 1, 0, 0, 0), step3.state.loopOccupancy)
         assertEquals(1, step3.state.receivers.first { it.id == "receiver-1" }.delivered)
         assertEquals(3L, step3.state.tick)
     }
@@ -247,11 +263,20 @@ class CargoSortControllerTest {
         val controller = controllerOf(fixtureF())
         assertEquals(7L, controller.state.tick)
         val step = controller.step()
-        assertEquals(listOf(2, 2, 2, 1), step.state.slots)
-        assertEquals("no deliveries when arrivals mismatch their receivers", 4, step.changes.filterIsInstance<CargoSortChange.Moved>().size)
-        assertTrue(step.changes.all { it is CargoSortChange.Moved })
+        assertEquals(listOf(2, 2, 2, 1), step.state.loopOccupancy)
+        // Every box rotated; the arrivals at both receivers mismatch, so nothing is consumed.
+        assertEquals(
+            listOf<CargoSortChange>(
+                CargoSortChange.Moved(fromSlot = 0, toSlot = 1, color = 2),
+                CargoSortChange.Moved(fromSlot = 1, toSlot = 2, color = 2),
+                CargoSortChange.Moved(fromSlot = 2, toSlot = 3, color = 1),
+                CargoSortChange.Moved(fromSlot = 3, toSlot = 0, color = 2),
+            ),
+            step.changes,
+        )
         assertEquals(8L, step.state.tick)
         assertEquals("a full but moving loop is not a failure", Outcome.RUNNING, step.state.outcome)
+        assertEquals("box identity is preserved by the transport", fixtureF().loop.sortedBy { it!!.id }, step.state.loop.sortedBy { it!!.id })
         CargoSortTestSupport.assertConservation(step.state, "full ring rotation")
     }
 
@@ -265,7 +290,7 @@ class CargoSortControllerTest {
             assertNotEquals("cargo_sort never loses", Outcome.LOST, last.outcome)
         }
         assertEquals("the ring drains to a win", Outcome.WON, last.outcome)
-        assertTrue(last.slots.all { it == 0 })
+        assertTrue(last.loop.all { it == null })
         assertTrue(last.sources.all { it.queue.isEmpty() })
         assertTrue(last.receivers.all { it.delivered == it.demand })
     }
@@ -309,6 +334,11 @@ class CargoSortControllerTest {
         controller.step()
         val firstDelivery = controller.step()
         assertEquals(1, firstDelivery.state.receivers.single().delivered)
+        assertTrue(
+            "the delivered box left the loop and cannot be delivered again",
+            controller.state.loop.none { it?.id == "box-1" },
+        )
+        // Release the second batch now that the zone cleared, then drain.
         assertTrue(release(controller, "source-1").accepted)
         val deliveries = mutableListOf<CargoSortChange.Delivered>()
         var guard = 0
@@ -317,7 +347,7 @@ class CargoSortControllerTest {
                 if (change is CargoSortChange.Delivered) deliveries += change
             }
         }
-        // Three further boxes, one delivery each; the first was consumed before the loop.
+        // Three further boxes, one delivery each; the first was consumed before the release.
         assertEquals(3, deliveries.size)
         assertTrue(deliveries.all { it.receiverId == "receiver-1" && it.color == 1 })
         assertEquals(Outcome.WON, controller.state.outcome)
@@ -357,7 +387,7 @@ class CargoSortControllerTest {
             }
             val stepped = controller.step()
             CargoSortTestSupport.assertConservation(stepped.state, "after tick ${stepped.state.tick}")
-            assertEquals("loop capacity is fixed", before.loopSize, stepped.state.slots.size)
+            assertEquals("loop capacity is fixed", before.loopSize, stepped.state.loop.size)
         }
         assertEquals(Outcome.WON, controller.state.outcome)
     }
@@ -370,7 +400,7 @@ class CargoSortControllerTest {
         playFixtureAToWin(controller)
         assertEquals(Outcome.WON, controller.state.outcome)
         assertEquals(8L, controller.state.tick)
-        assertTrue(controller.state.slots.all { it == 0 })
+        assertTrue(controller.state.loop.all { it == null })
         assertTrue(controller.state.sources.single().queue.isEmpty())
         assertEquals(2, controller.state.receivers.first { it.id == "receiver-1" }.delivered)
         assertEquals(1, controller.state.receivers.first { it.id == "receiver-2" }.delivered)
@@ -398,33 +428,37 @@ class CargoSortControllerTest {
         val original = controllerOf(fixtureE())
         release(original, "source-1")
         original.step()
+        // First blocked attempt: rejected identically on both runs below.
+        release(original, "source-1")
+        original.step()
         val snapshot = original.state
 
-        val resumed = mode.create(levelOf(snapshot, seed = 11L, levelIndex = 4), snapshot)
+        val resumed = mode.create(levelOf(snapshot, seed = 11L, levelIndex = 4), snapshot) as CargoSortController
         assertEquals(snapshot, resumed.state)
 
-        // The next tick must be identical to the uninterrupted run.
-        val originalNext = original.step()
-        val resumedNext = resumed.step()
-        assertEquals(originalNext, resumedNext)
+        // Same operation sequence on both: release (now accepted), then drain.
         assertTrue(release(original, "source-1").accepted)
-        assertTrue(release(resumed as CargoSortController, "source-1").accepted)
-
-        // And both runs finish identically.
+        assertTrue(release(resumed, "source-1").accepted)
         var guard = 0
-        while (original.state.outcome == Outcome.RUNNING && guard++ < 64) original.step()
-        guard = 0
-        while (resumed.state.outcome == Outcome.RUNNING && guard++ < 64) resumed.step()
+        while (original.state.outcome == Outcome.RUNNING && guard++ < 64) {
+            val originalStep = original.step()
+            val resumedStep = resumed.step()
+            assertEquals(originalStep, resumedStep)
+        }
         assertEquals(original.state, resumed.state)
         assertEquals(Outcome.WON, resumed.state.outcome)
     }
 
     @Test
     fun `restore preserves a terminal outcome without recomputation`() {
+        // GameLevel initial states must be RUNNING, so the won state arrives as a restore
+        // of the same level's structure — exactly how a saved finished game resumes.
+        val level = levelOf(fixtureA())
         val finished = controllerOf(fixtureA())
         playFixtureAToWin(finished)
         val wonState = finished.state
-        val restored = mode.create(levelOf(wonState.copy(outcome = Outcome.RUNNING)), wonState) as CargoSortController
+        assertEquals(Outcome.WON, wonState.outcome)
+        val restored = mode.create(level, wonState) as CargoSortController
         assertEquals(Outcome.WON, restored.state.outcome)
         assertEquals(wonState, restored.state)
         val dispatch = release(restored, "source-1")
@@ -441,7 +475,7 @@ class CargoSortControllerTest {
         val wider = CargoSortState(
             loopSize = 7,
             maxBatchSize = 2,
-            slots = List(7) { 0 },
+            loop = List(7) { null },
             sources = listOf(CargoSortSource(id = "source-1", entranceSlot = 0, queue = listOf(1, 1, 2))),
             receivers = listOf(
                 CargoSortReceiver(id = "receiver-1", slot = 3, color = 1, demand = 2),
@@ -488,14 +522,15 @@ class CargoSortControllerTest {
     }
 
     @Test
-    fun `restored mid-run states keep tick and queue positions`() {
+    fun `restored mid-run states keep tick, boxes, and queue positions`() {
         val controller = controllerOf(fixtureA())
         release(controller, "source-1")
         controller.step()
         val snapshot = controller.state
         assertEquals(1L, snapshot.tick)
-        val restored = mode.create(levelOf(snapshot), snapshot)
+        val restored = mode.create(levelOf(snapshot), snapshot) as CargoSortController
         assertEquals(snapshot, restored.state)
+        assertEquals(listOf(1, 1, 0, 0, 0, 0), restored.state.loopOccupancy)
         restored.step()
         assertEquals(
             "tick continues from the restored value",
@@ -538,7 +573,7 @@ class CargoSortControllerTest {
         assertTrue(release(controller, "source-1").accepted)
         // Drain the first batch completely, then release the remaining box.
         var guard = 0
-        while (controller.state.slots.any { it != 0 } &&
+        while (controller.state.loop.any { it != null } &&
             controller.state.outcome == Outcome.RUNNING &&
             guard++ < 16
         ) {
@@ -548,4 +583,7 @@ class CargoSortControllerTest {
         guard = 0
         while (controller.state.outcome == Outcome.RUNNING && guard++ < 16) controller.step()
     }
+
+    private fun CargoSortState.loopOccupancyBoxIds(): List<Pair<String, Int>> =
+        loop.filterNotNull().sortedBy { it.id }.map { it.id to it.color }
 }

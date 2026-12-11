@@ -67,7 +67,9 @@ class CargoSortGeneratorTest {
             assertTrue("seed $seed: maxBatchSize ${state.maxBatchSize}", state.maxBatchSize in 2..3)
             assertTrue("seed $seed: source count ${state.sources.size}", state.sources.size in 2..3)
             assertTrue("seed $seed: receiver count ${state.receivers.size}", state.receivers.size in 2..3)
-            assertTrue("seed $seed: loop must start empty", state.slots.all { it == 0 })
+            assertTrue("seed $seed: loop must start empty", state.loop.all { it == null })
+            assertEquals("seed $seed: box counter starts at zero", 0, state.nextBoxId)
+            assertEquals("seed $seed: level tick starts at zero", 0L, state.tick)
             assertTrue("seed $seed: sources must be loaded", state.sources.all { it.queue.isNotEmpty() })
             state.sources.forEach { source ->
                 assertTrue("seed $seed: queue length bound", source.queue.size <= CargoSortState.MAX_QUEUE_LENGTH)
@@ -177,6 +179,73 @@ class CargoSortGeneratorTest {
             assertEquals("seed $seed: restored run diverged", full.state, resumed.state)
             assertEquals(Outcome.WON, resumed.state.outcome)
         }
+    }
+
+    @Test
+    fun `seed one level index zero is a deterministic golden regression`() {
+        // Frozen exact reproduction of CargoSortGenerator().generate(1, 0), hand-verified:
+        // loop 11 with batch cap 3, three sources (queues [2,2,2,2], [1], [1,1,1,1]),
+        // receivers color 1 at slot 0 with demand 5 and color 2 at slot 10 with demand 4.
+        val level = generator.generate(1L, 0)
+        val state = level.initialState
+        assertEquals(11, state.loopSize)
+        assertEquals(3, state.maxBatchSize)
+        assertEquals(
+            listOf("source-1" to 3, "source-2" to 4, "source-3" to 8),
+            state.sources.map { it.id to it.entranceSlot },
+        )
+        assertEquals(
+            listOf(listOf(2, 2, 2, 2), listOf(1), listOf(1, 1, 1, 1)),
+            state.sources.map { it.queue },
+        )
+        assertEquals(
+            listOf("receiver-1" to 0, "receiver-2" to 10),
+            state.receivers.map { it.id to it.slot },
+        )
+        assertEquals(
+            listOf(1 to 5, 2 to 4),
+            state.receivers.map { it.color to it.demand },
+        )
+        assertEquals(List(11) { 0 }, state.loopOccupancy)
+        assertEquals(0, state.nextBoxId)
+        assertEquals(0L, state.tick)
+
+        // Frozen witness: release s1, s2, s3; three blocked ticks; release s3 then s1; drain.
+        val shape = level.witness.map { step ->
+            when (step) {
+                is GameWitnessStep.Action<CargoSortAction> ->
+                    (step.action as CargoSortAction.Release).sourceId
+                GameWitnessStep.Work -> "work"
+            }
+        }
+        assertEquals(
+            listOf("source-1", "source-2", "source-3", "work", "work", "work", "source-3", "source-1") +
+                List(7) { "work" },
+            shape,
+        )
+        assertEquals(15, level.witness.size)
+
+        // Replaying the frozen witness drains the loop exactly on tick 10: receiver-1
+        // takes its five color-1 boxes on ticks 3..7, receiver-2 its four color-2 boxes on
+        // ticks 7..10 (tick 7 delivers for both receivers).
+        val controller = CargoSortMode().create(level, null)
+        for (step in level.witness) {
+            when (step) {
+                is GameWitnessStep.Action<CargoSortAction> ->
+                    check(controller.dispatch(step.action).accepted)
+                GameWitnessStep.Work -> controller.step()
+            }
+        }
+        val finalState = controller.state
+        assertEquals(Outcome.WON, finalState.outcome)
+        assertEquals(10L, finalState.tick)
+        assertTrue(finalState.loop.all { it == null })
+        assertTrue(finalState.sources.all { it.queue.isEmpty() })
+        assertEquals(
+            mapOf("receiver-1" to 5, "receiver-2" to 4),
+            finalState.receivers.associate { it.id to it.delivered },
+        )
+        assertEquals("every box was minted and delivered", 9, finalState.nextBoxId)
     }
 
     @Test

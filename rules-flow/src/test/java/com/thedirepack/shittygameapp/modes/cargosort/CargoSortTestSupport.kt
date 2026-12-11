@@ -36,7 +36,7 @@ object CargoSortTestSupport {
      */
     fun conservationByColor(state: CargoSortState): Map<Int, Pair<Int, Int>> {
         val supply = mutableMapOf<Int, Int>()
-        for (color in state.slots) if (color != 0) supply.merge(color, 1, Int::plus)
+        for (box in state.loop) if (box != null) supply.merge(box.color, 1, Int::plus)
         for (source in state.sources) {
             for (color in source.queue) supply.merge(color, 1, Int::plus)
         }
