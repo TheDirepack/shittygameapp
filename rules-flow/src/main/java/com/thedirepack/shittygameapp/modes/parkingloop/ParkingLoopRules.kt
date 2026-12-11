@@ -3,14 +3,26 @@ package com.thedirepack.shittygameapp.modes.parkingloop
 import com.thedirepack.shittygameapp.core.GameActionResult
 import com.thedirepack.shittygameapp.core.GameStepResult
 import com.thedirepack.shittygameapp.core.Outcome
+import com.thedirepack.shittygameapp.mechanics.transport.SynchronousTransportMechanic
+import com.thedirepack.shittygameapp.mechanics.transport.TransportItem
+import com.thedirepack.shittygameapp.mechanics.transport.TransportPath
+import com.thedirepack.shittygameapp.mechanics.transport.TransportState
 
 /**
  * Pure parking-loop rules: dispatch, the synchronous tick, and outcome evaluation.
  * All functions are total over valid states, deterministic, and side-effect free; the
  * controller applies their results. Terminal states are the controller's concern: it
  * checks [Outcome.RUNNING] before delegating, so these functions assume a live game.
+ *
+ * Composition: the synchronous advance runs through the shared
+ * [SynchronousTransportMechanic]; named-entrance dispatch, receiver matching, port
+ * order, and the win rule stay here as game policy (the shared slot-dispatch mechanic's
+ * first-free-slot assignment does not apply to a player-chosen entrance).
  */
 internal object ParkingLoopRules {
+
+    /** Canonical shared movement policy; parking_loop only supplies the ring path. */
+    private val TRANSPORT = SynchronousTransportMechanic()
 
     /**
      * Validates and applies a dispatch. Rejection order: CAR_NOT_FOUND,
@@ -19,7 +31,8 @@ internal object ParkingLoopRules {
      *
      * An accepted dispatch moves the car from the source queue onto the free entrance
      * slot and nothing else: it never ticks the clock, never resolves ports, and never
-     * changes the outcome — only [tick] does that.
+     * changes the outcome — only [tick] does that. Single-slot placement is a game
+     * policy, not a shared mechanic: destinations are chosen by the player.
      */
     fun dispatch(
         state: ParkingLoopState,
@@ -62,22 +75,26 @@ internal object ParkingLoopRules {
     }
 
     /**
-     * Synchronous advance: every car moves one slot forward with wrap-around, including
-     * a completely full ring. Simultaneous movement cannot collide because every target
-     * slot is vacated by the same tick. Moves are reported in ascending from-slot order;
-     * a one-slot ring reports a self-move from slot 0 to slot 0.
+     * Synchronous advance delegated to the canonical transport mechanic: the ring is a
+     * looped [TransportPath] with one [TransportItem] per occupied slot, ordered by slot,
+     * so the mechanic's change order is ascending from-slot order and its full-ring
+     * rotation never duplicates or collides. A one-slot ring yields a self-move from slot
+     * 0 to slot 0, exactly as the loop path dictates.
      */
     internal fun advance(
         ring: List<ParkingLoopCar?>,
     ): Pair<List<ParkingLoopCar?>, List<ParkingLoopChange.CarMoved>> {
-        val size = ring.size
-        val moved = MutableList<ParkingLoopCar?>(size) { null }
-        val moves = mutableListOf<ParkingLoopChange.CarMoved>()
-        for (slot in 0 until size) {
-            val car = ring[slot] ?: continue
-            val target = (slot + 1) % size
-            moved[target] = car
-            moves += ParkingLoopChange.CarMoved(car.id, slot, target)
+        val items = ring.mapIndexedNotNull { slot, car ->
+            car?.let { TransportItem(id = it.id, payload = it, position = slot) }
+        }
+        val result = TRANSPORT.advance(
+            TransportState(path = TransportPath(slotCount = ring.size, loop = true), items = items),
+        )
+        check(result.changes.size == items.size) { "transport refused the synchronous ring advance" }
+        val moved = MutableList<ParkingLoopCar?>(ring.size) { null }
+        for (item in result.state.items) moved[item.position] = item.payload
+        val moves = result.changes.map {
+            ParkingLoopChange.CarMoved(it.itemId, it.fromPosition, it.toPosition)
         }
         return moved.toList() to moves
     }
