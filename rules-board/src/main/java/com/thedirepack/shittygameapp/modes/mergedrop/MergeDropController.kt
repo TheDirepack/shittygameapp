@@ -27,7 +27,7 @@ class MergeDropController(
     override val state: MergeDropState
         get() = current
 
-    /** Change records from the most recent dispatch; empty before any accepted action. */
+    /** Change records from the most recent dispatch; empty before any dispatch and after rejection. */
     val lastChanges: List<MergeDropChange>
         get() = recordedChanges
 
@@ -96,7 +96,10 @@ class MergeDropController(
         return accepted(updated)
     }
 
-    private fun rejected(state: MergeDropState, code: String) = GameActionResult(false, state, code)
+    private fun rejected(state: MergeDropState, code: String): GameActionResult<MergeDropState> {
+        recordedChanges = emptyList()
+        return GameActionResult(false, state, code)
+    }
 
     private fun accepted(state: MergeDropState) = GameActionResult(true, state)
 }
