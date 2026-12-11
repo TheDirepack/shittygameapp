@@ -1,13 +1,19 @@
 package com.thedirepack.shittygameapp.modes.stacksort
 
+import com.thedirepack.shittygameapp.mechanics.transfer.Container
+import com.thedirepack.shittygameapp.mechanics.transfer.ContainerTransferMechanic
+import com.thedirepack.shittygameapp.mechanics.transfer.TransferPolicy
+import com.thedirepack.shittygameapp.mechanics.transfer.TransferResult
+
 /**
- * Game-specific policy for stack_sort: top-run selection, transfer legality, capacity
- * capping, and the homogeneity/fullness win rule. This is the policy seam of the mode —
- * the controller, generator, and tests all call these functions and nothing else encodes
- * the rules. There is deliberately no grid, drop, or merge mechanic here; the mode does
- * not have one, and this file must not grow a copy of a shared mechanic if one appears.
+ * Game-specific policy for stack_sort: top-run selection, color compatibility, and the
+ * homogeneity/fullness win rule. The canonical [ContainerTransferMechanic] owns capacity
+ * checks and atomic container moves. Stacks are adapted to its take-from-source-front and
+ * append-to-destination-back contract; the public board representation stays bottom-to-top.
  */
 object StackSortRules {
+
+    private val transferMechanic = ContainerTransferMechanic()
 
     /** Length of the contiguous same-color run at the top of [stack] (bottom-to-top list). */
     fun topRunLength(stack: List<Int>): Int {
@@ -51,18 +57,20 @@ object StackSortRules {
         if (fromIndex == toIndex) {
             return TransferCheck.Rejected(StackSortRejection.SELF_TRANSFER)
         }
-        val source = stacks[fromIndex]
-        if (source.isEmpty()) {
+        if (stacks[fromIndex].isEmpty()) {
             return TransferCheck.Rejected(StackSortRejection.EMPTY_SOURCE)
         }
-        val destination = stacks[toIndex]
-        if (destination.size >= capacity) {
-            return TransferCheck.Rejected(StackSortRejection.FULL_DESTINATION)
+        val result = mechanicTransfer(stacks, capacity, fromIndex, toIndex)
+        if (result.accepted) return TransferCheck.Ok
+        val code = when {
+            // The mode's full-before-color precedence is policy, even when the canonical
+            // mechanic detects incompatibility before its own capacity check.
+            stacks[toIndex].size >= capacity -> StackSortRejection.FULL_DESTINATION
+            result.rejectionCode == "INCOMPATIBLE" -> StackSortRejection.MISMATCHED_COLOR
+            result.rejectionCode == "DESTINATION_FULL" -> StackSortRejection.FULL_DESTINATION
+            else -> error("unexpected canonical transfer rejection: ${result.rejectionCode}")
         }
-        if (destination.isNotEmpty() && destination.last() != source.last()) {
-            return TransferCheck.Rejected(StackSortRejection.MISMATCHED_COLOR)
-        }
-        return TransferCheck.Ok
+        return TransferCheck.Rejected(code)
     }
 
     /** How many items a legal transfer moves: the source run capped by destination room. */
@@ -78,8 +86,9 @@ object StackSortRules {
     }
 
     /**
-     * Applies a legal transfer and returns the new stack list, the number of items moved,
-     * and their color. Callers must check legality with [checkTransfer] first.
+     * Applies a legal transfer through the canonical mechanic and returns the new stack
+     * list, the number of items moved, and their color. Callers must check legality with
+     * [checkTransfer] first.
      */
     fun applyTransfer(
         stacks: List<List<Int>>,
@@ -87,12 +96,41 @@ object StackSortRules {
         fromIndex: Int,
         toIndex: Int,
     ): Triple<List<List<Int>>, Int, Int> {
-        val count = transferCount(stacks, capacity, fromIndex, toIndex)
-        val color = stacks[fromIndex].last()
-        val moved = List(count) { color }
+        val result = mechanicTransfer(stacks, capacity, fromIndex, toIndex)
+        check(result.accepted) { "canonical transfer was rejected: ${result.rejectionCode}" }
         val newStacks = stacks.toMutableList()
-        newStacks[fromIndex] = stacks[fromIndex].subList(0, stacks[fromIndex].size - count).toList()
-        newStacks[toIndex] = stacks[toIndex] + moved
-        return Triple(newStacks.toList(), count, color)
+        newStacks[fromIndex] = result.source.contents.asReversed()
+        newStacks[toIndex] = result.destination.contents
+        return Triple(newStacks.toList(), result.moved.size, result.moved.first())
+    }
+
+    /** Adapts stack endpoints to the canonical take-front/append-back container transfer. */
+    private fun mechanicTransfer(
+        stacks: List<List<Int>>,
+        capacity: Int,
+        fromIndex: Int,
+        toIndex: Int,
+    ): TransferResult<Int> {
+        val source = Container(
+            id = "stack-$fromIndex",
+            contents = stacks[fromIndex].asReversed(),
+            capacity = capacity,
+        )
+        val destination = Container(
+            id = "stack-$toIndex",
+            contents = stacks[toIndex],
+            capacity = capacity,
+        )
+        return transferMechanic.transfer(
+            source = source,
+            destination = destination,
+            count = topRunLength(stacks[fromIndex]),
+            policy = StackSortTransferPolicy,
+        )
+    }
+
+    private object StackSortTransferPolicy : TransferPolicy<Int> {
+        override fun canTransfer(item: Int, source: Container<Int>, destination: Container<Int>): Boolean =
+            destination.contents.isEmpty() || destination.contents.last() == item
     }
 }

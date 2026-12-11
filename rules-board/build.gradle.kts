@@ -18,5 +18,6 @@ dependencies {
     api(project(":mechanics-grid"))
     api(project(":mechanics-drop"))
     api(project(":mechanics-merge"))
+    api(project(":mechanics-transfer"))
     testImplementation(libs.junit)
 }

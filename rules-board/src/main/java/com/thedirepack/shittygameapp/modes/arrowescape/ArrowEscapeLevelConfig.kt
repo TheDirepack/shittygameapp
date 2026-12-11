@@ -25,7 +25,9 @@ data class ArrowEscapeLevelConfig(
         fun forLevel(levelIndex: Int): ArrowEscapeLevelConfig {
             require(levelIndex >= 0) { "levelIndex must be non-negative, was $levelIndex" }
             val size = MIN_SIZE + (levelIndex % SIZE_CYCLE)
-            val target = (BASE_ARROWS + levelIndex).coerceAtMost(size * size / 2)
+            val target = (BASE_ARROWS.toLong() + levelIndex)
+                .coerceAtMost((size * size / 2).toLong())
+                .toInt()
             return ArrowEscapeLevelConfig(
                 width = size,
                 height = size,

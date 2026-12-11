@@ -1,6 +1,6 @@
 # Shared mechanics contracts
 
-Game modes compose these modules. They must not implement a second copy of the same grid, drop, or merge behavior. Game-specific code supplies typed values and policies; mechanic modules own occupancy, movement, and resolution invariants.
+Game modes compose these modules. They must not implement a second copy of the same grid, drop, merge, transfer, dispatch, or transport behavior. Game-specific code supplies typed values and policies; mechanic modules own occupancy, movement, and resolution invariants.
 
 ## `mechanics-grid`
 
@@ -54,4 +54,4 @@ Composition examples:
 
 ## Integration requirement
 
-When mode controllers integrate, relevant games must call these modules instead of retaining duplicate private drop/merge/occupancy algorithms. A different policy is welcome; a second canonical implementation is not. Tests should include two distinct consumer policies per mechanic to prove reuse without changing either consumer's rules. Block Exit and Shape Board use `GridOccupancyEngine` for footprint commits; Merge Drop composes drop, merge, and spawn policies through the same modules.
+When mode controllers integrate, relevant games must call these modules instead of retaining duplicate private drop/merge/occupancy algorithms. A different policy is welcome; a second canonical implementation is not. Tests should include two distinct consumer policies per mechanic to prove reuse without changing either consumer's rules. Block Exit and Shape Board use `GridOccupancyEngine` for footprint commits; Merge Drop composes drop, merge, and spawn policies through the same modules. Stack Sort adapts its stack endpoints to `ContainerTransferMechanic` for atomic capped transfers.

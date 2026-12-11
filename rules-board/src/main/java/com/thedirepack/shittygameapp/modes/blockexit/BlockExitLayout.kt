@@ -81,7 +81,9 @@ internal object BlockExitLayoutBuilder {
 
         // --- blockers (placed first so every required sweep avoids them) -------
         repeat(blockerCount) {
+            var placed = false
             repeat(40) {
+                if (placed) return@repeat
                 val horizontal = rnd.nextBoolean()
                 val len = 2 + rnd.nextInt(2)
                 val row = rnd.nextInt(size)
@@ -96,7 +98,7 @@ internal object BlockExitLayoutBuilder {
                 if (cellsFree(cells)) {
                     markOccupied(cells)
                     pieces += BlockExitPiece.of(newPieceId(), BlockExitPiece.BLOCKER_COLOR, required = false, cells)
-                    return@repeat
+                    placed = true
                 }
             }
         }

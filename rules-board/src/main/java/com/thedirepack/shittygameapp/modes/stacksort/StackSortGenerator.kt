@@ -27,8 +27,9 @@ class StackSortGenerator : ModeLevelGenerator<StackSortState, StackSortAction> {
         require(levelIndex >= 0) { "levelIndex must be >= 0" }
 
         val colorCount = (3 + levelIndex / 2).coerceAtMost(MAX_COLORS)
-        val scrambleSteps = (BASE_SCRAMBLE_STEPS + levelIndex * SCRAMBLE_STEPS_PER_LEVEL)
-            .coerceAtMost(MAX_SCRAMBLE_STEPS)
+        val scrambleSteps = (BASE_SCRAMBLE_STEPS + levelIndex.toLong() * SCRAMBLE_STEPS_PER_LEVEL)
+            .coerceAtMost(MAX_SCRAMBLE_STEPS.toLong())
+            .toInt()
 
         val solved = buildList {
             for (color in 1..colorCount) {
