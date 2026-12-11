@@ -2,11 +2,11 @@
 
 ## Result
 
-- **1014 tests completed, 0 failures, 0 errors, 0 skipped.**
+- **1108 tests completed, 0 failures, 0 errors, 0 skipped.**
 - `:app:lintDebug` completed successfully.
 - `:app:assembleDebug` completed successfully and produced `app/build/outputs/apk/debug/app-debug.apk`.
 
-The test total was computed from the JUnit XML reports in each module's `build/test-results/test` directory after a complete repository run. The 1014-test run used a clean detached worktree containing exactly the committed sources.
+The test total was computed from the JUnit XML reports in each module's `build/test-results/test` directory after a complete repository run. The 1108-test run used the committed sources in the main checkout. Per module: game-core 32, level-generation 39, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 297, rules-flow 132, rules-action 252, session 41, verification 64.
 
 ## Command
 
