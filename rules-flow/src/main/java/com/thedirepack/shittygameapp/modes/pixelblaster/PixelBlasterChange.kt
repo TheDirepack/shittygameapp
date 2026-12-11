@@ -6,7 +6,7 @@ import com.thedirepack.shittygameapp.core.Outcome
 
 /** Stable change records emitted by a pixel_blaster step, in application order. */
 sealed interface PixelBlasterChange {
-    /** The belt loop advanced one slot (every blaster shifted one slot toward index 0, slot 0 wrapped to the end). */
+    /** The belt loop advanced one slot (every blaster moved one slot forward, the last slot wrapping to slot 0). */
     data object BeltAdvanced : PixelBlasterChange
 
     /** A shot removed one pixel. Ammo is consumed only on an actual hit. */

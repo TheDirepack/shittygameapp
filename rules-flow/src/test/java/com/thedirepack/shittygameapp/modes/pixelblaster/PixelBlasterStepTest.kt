@@ -22,9 +22,36 @@ class PixelBlasterStepTest {
         )
         // color 9 does not exist on the board, so nothing fires; only rotation happens
         val result = controllerFor(s).step()
-        assertEquals(listOf(null, blaster("c", 9, 1), blaster("a", 9, 1)), result.state.belt)
+        assertEquals(listOf(blaster("c", 9, 1), blaster("a", 9, 1), null), result.state.belt)
         assertEquals(PixelBlasterChange.BeltAdvanced, result.changes.first())
         assertTrue(result.changes.none { it is PixelBlasterChange.TargetHit })
+    }
+
+    @Test
+    fun `rotation carries blasters into other lanes so a blocked blaster fires once its lane matches`() {
+        // Single color-1 pixel in lane 1; blaster starts in lane 0. It must wait one rotation.
+        val s = state(
+            listOf(".1"),
+            belt = listOf(blaster("a", 1, 2), null),
+        )
+        val controller = controllerFor(s)
+        val first = controller.step() // rotate: blaster moves to lane 1, then fires
+        assertEquals(1, first.changes.filterIsInstance<PixelBlasterChange.TargetHit>().size)
+        assertEquals(null, first.state.target.pixels[1])
+        assertEquals(1, first.state.belt[1]?.ammo)
+    }
+
+    @Test
+    fun `a step with no eligible hit still advances the belt and spends no ammo`() {
+        val s = state(
+            listOf("1.1"),
+            belt = listOf(blaster("a", 9, 4), null, blaster("b", 9, 2)),
+        )
+        val result = controllerFor(s).step()
+        assertEquals(listOf(blaster("b", 9, 2), blaster("a", 9, 4), null), result.state.belt)
+        assertTrue(result.changes.none { it is PixelBlasterChange.TargetHit })
+        assertEquals(4, result.state.belt[1]?.ammo)
+        assertEquals(2, result.state.belt[0]?.ammo)
     }
 
     @Test
@@ -83,9 +110,10 @@ class PixelBlasterStepTest {
             "222",
         )
         // (1,0)=1 is exposed (left edge); (1,1)=1 is enclosed until (1,0) is removed.
+        // The belt advances first, so "opens" ends in lane 0 and "follows" in lane 1.
         val s = state(
             rows,
-            belt = listOf(blaster("lane0", 3, 1), blaster("lane1", 1, 1), blaster("lane2", 1, 1)),
+            belt = listOf(blaster("follows", 1, 1), null, blaster("opens", 1, 1)),
         )
         val result = controllerFor(s).step()
         val hits = result.changes.filterIsInstance<PixelBlasterChange.TargetHit>()

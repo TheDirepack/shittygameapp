@@ -76,7 +76,15 @@ class PixelBlasterDispatchTest {
             belt = listOf(blaster("a", 1, 1), blaster("b", 2, 1)),
             outcome = Outcome.WON,
         )
-        assertEquals("GAME_FINISHED", dispatch(terminalBeltFull, "wrong-id").rejectionCode)
+        // GameLevel requires a RUNNING initial state; the terminal state arrives through restore.
+        val terminalController = PixelBlasterMode().create(
+            levelFor(terminalBeltFull.copy(outcome = Outcome.RUNNING)),
+            terminalBeltFull,
+        )
+        assertEquals(
+            "GAME_FINISHED",
+            terminalController.dispatch(PixelBlasterAction.Dispatch("wrong-id")).rejectionCode,
+        )
 
         val fullBelt = state(
             listOf("12"),
@@ -90,10 +98,12 @@ class PixelBlasterDispatchTest {
     fun `dispatch after terminal outcome is rejected and never mutates`() {
         val won = state(listOf(".."), outcome = Outcome.WON)
         val lost = state(listOf("1."), outcome = Outcome.LOST)
-        assertEquals("GAME_FINISHED", dispatch(won, "b1").rejectionCode)
-        assertEquals("GAME_FINISHED", dispatch(lost, "b1").rejectionCode)
-        assertSame(won, dispatch(won, "b1").state)
-        assertSame(lost, dispatch(lost, "b1").state)
+        val wonController = PixelBlasterMode().create(levelFor(won.copy(outcome = Outcome.RUNNING)), won)
+        val lostController = PixelBlasterMode().create(levelFor(lost.copy(outcome = Outcome.RUNNING)), lost)
+        assertEquals("GAME_FINISHED", wonController.dispatch(PixelBlasterAction.Dispatch("b1")).rejectionCode)
+        assertEquals("GAME_FINISHED", lostController.dispatch(PixelBlasterAction.Dispatch("b1")).rejectionCode)
+        assertSame(won, wonController.dispatch(PixelBlasterAction.Dispatch("b1")).state)
+        assertSame(lost, lostController.dispatch(PixelBlasterAction.Dispatch("b1")).state)
     }
 
     @Test

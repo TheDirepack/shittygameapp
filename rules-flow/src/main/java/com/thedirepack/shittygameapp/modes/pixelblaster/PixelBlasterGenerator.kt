@@ -35,6 +35,7 @@ class PixelBlasterGenerator : ModeLevelGenerator<PixelBlasterState, PixelBlaster
                 initialState = initial,
                 gameId = GAME_ID,
                 generatorId = id,
+                generatorVersion = version,
                 seed = seed,
                 levelIndex = levelIndex,
             ) ?: return@repeat

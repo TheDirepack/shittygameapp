@@ -18,6 +18,7 @@ internal object PixelBlasterWitness {
         initialState: PixelBlasterState,
         gameId: String,
         generatorId: String,
+        generatorVersion: Int,
         seed: Long,
         levelIndex: Int,
     ): List<GameWitnessStep<PixelBlasterAction>>? {
@@ -25,7 +26,7 @@ internal object PixelBlasterWitness {
             gameId = gameId,
             rulesVersion = 1,
             generatorId = generatorId,
-            generatorVersion = 1,
+            generatorVersion = generatorVersion,
             seed = seed,
             levelIndex = levelIndex,
             initialState = initialState,

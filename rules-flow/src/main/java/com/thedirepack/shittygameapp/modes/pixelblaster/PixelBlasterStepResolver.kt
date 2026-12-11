@@ -2,11 +2,16 @@ package com.thedirepack.shittygameapp.modes.pixelblaster
 
 import com.thedirepack.shittygameapp.core.GameStepResult
 import com.thedirepack.shittygameapp.core.PixelGrid
+import com.thedirepack.shittygameapp.mechanics.transport.SynchronousTransportMechanic
+import com.thedirepack.shittygameapp.mechanics.transport.TransportItem
+import com.thedirepack.shittygameapp.mechanics.transport.TransportPath
+import com.thedirepack.shittygameapp.mechanics.transport.TransportState
 
 /**
- * Advances the belt by one slot and fires every occupied slot once, in stable slot
- * order. The belt advances first: slot 1 moves to slot 0, slot 0 wraps to the last
- * slot, and so on, so every blaster eventually passes through every lane.
+ * Advances the belt with the shared canonical loop transport and then fires every
+ * occupied slot once, in stable slot order. One logical step moves every blaster one
+ * slot forward along the loop (last slot wraps to slot 0), so every blaster
+ * eventually passes through every lane.
  *
  * Each occupied slot then fires at the first exposed matching pixel in its lane
  * (top to bottom). Exposure is recomputed from the pixels left by earlier fires in
@@ -17,15 +22,15 @@ import com.thedirepack.shittygameapp.core.PixelGrid
  * A terminal state is returned unchanged. The outcome is re-evaluated after all fires.
  */
 internal object PixelBlasterStepResolver {
+    private val TRANSPORT = SynchronousTransportMechanic()
+
     fun resolve(state: PixelBlasterState): GameStepResult<PixelBlasterState, PixelBlasterChange> {
         val width = state.target.width
         val height = state.target.height
         val changes = mutableListOf<PixelBlasterChange>()
         changes += PixelBlasterChange.BeltAdvanced
 
-        // Belt advance: slot i+1 -> slot i, slot 0 wraps to the last slot.
-        val rotated = if (state.belt.isEmpty()) state.belt else state.belt.drop(1) + state.belt.first()
-        val belt = rotated.toMutableList()
+        val belt = advanceBelt(state.belt)
         val pixels = state.target.pixels.toMutableList()
 
         for (slot in belt.indices) {
@@ -53,5 +58,21 @@ internal object PixelBlasterStepResolver {
             changes += PixelBlasterChange.OutcomeChanged(outcome)
         }
         return GameStepResult(next, changes)
+    }
+
+    /** Moves every belt blaster one slot forward along the loop using the shared transport mechanic. */
+    private fun advanceBelt(belt: List<Blaster?>): MutableList<Blaster?> {
+        val transport = TransportState(
+            path = TransportPath(slotCount = belt.size, loop = true),
+            items = belt.mapIndexedNotNull { slot, blaster ->
+                blaster?.let { TransportItem(id = it.id, payload = it, position = slot) }
+            },
+        )
+        val advanced = TRANSPORT.advance(transport)
+        val next = MutableList<Blaster?>(belt.size) { null }
+        for (item in advanced.state.items) {
+            next[item.position] = item.payload
+        }
+        return next
     }
 }

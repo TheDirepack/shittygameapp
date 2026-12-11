@@ -41,4 +41,15 @@ internal object LaneExposure {
         }
         return null
     }
+
+    /**
+     * True when any exposed pixel of [color] exists anywhere on the board. Because the belt
+     * loops through every lane, a blaster with such a pixel can always eventually fire.
+     */
+    fun hasExposedColor(pixels: List<ColorId?>, width: Int, height: Int, color: ColorId): Boolean {
+        for (lane in 0 until width) {
+            if (firstExposedInLane(pixels, width, height, lane, color) != null) return true
+        }
+        return false
+    }
 }

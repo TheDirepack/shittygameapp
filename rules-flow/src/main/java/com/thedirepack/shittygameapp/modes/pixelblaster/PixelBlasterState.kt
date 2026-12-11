@@ -8,10 +8,10 @@ import com.thedirepack.shittygameapp.core.PixelGrid
  * Immutable state of a pixel_blaster run.
  *
  * [belt] is the continuous loop: one slot per target column (lane). Slot index is the
- * fired lane. Slot 0 is the front of the belt; every logical step shifts every blaster
- * one slot toward index 0 and wraps slot 0 around to the last slot, so a blaster
- * eventually passes through every lane. Newly dispatched blasters enter the lowest
- * free slot. A blaster rides the belt until its ammo is exhausted.
+ * fired lane. Every logical step moves every blaster one slot forward along the loop
+ * and wraps the last slot around to slot 0, so a blaster eventually passes through
+ * every lane. Newly dispatched blasters enter the lowest free slot. A blaster rides
+ * the belt until its ammo is exhausted.
  */
 data class PixelBlasterState(
     val target: PixelGrid,

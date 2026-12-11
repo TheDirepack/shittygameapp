@@ -71,6 +71,18 @@ class PixelBlasterRestoreTest {
     }
 
     @Test
+    fun `restored LOST state keeps its outcome instead of re-deriving it`() {
+        val level = generator.generate(11L, 0)
+        // Burn the queue into a dead belt by only stepping a wrong-order craft: use a restored
+        // state that is already LOST and confirm the controller does not recompute it.
+        val lost = level.initialState.copy(outcome = Outcome.LOST)
+        val controller = PixelBlasterMode().create(level, lost)
+        assertEquals(Outcome.LOST, controller.state.outcome)
+        assertEquals("GAME_FINISHED", controller.dispatch(PixelBlasterAction.Dispatch(level.initialState.queuedBlasters.first().id)).rejectionCode)
+        assertTrue(controller.step().changes.isEmpty())
+    }
+
+    @Test
     fun `restore preserves exact belt arrangement and queue order including internal state`() {
         val level = generator.generate(99L, 1)
         val controller = PixelBlasterMode().create(level)

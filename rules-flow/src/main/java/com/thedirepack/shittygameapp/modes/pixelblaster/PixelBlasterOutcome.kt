@@ -20,15 +20,12 @@ internal object PixelBlasterOutcome {
 
     /** A moving blaster can work if any lane contains an exposed matching pixel. */
     fun canFire(state: PixelBlasterState, blaster: Blaster): Boolean =
-        (0 until state.target.width).any { lane ->
-            LaneExposure.firstExposedInLane(
-                state.target.pixels,
-                state.target.width,
-                state.target.height,
-                lane,
-                blaster.color,
-            ) != null
-        }
+        LaneExposure.hasExposedColor(
+            state.target.pixels,
+            state.target.width,
+            state.target.height,
+            blaster.color,
+        )
 
     fun evaluate(state: PixelBlasterState): Outcome {
         val pixels = state.target.pixels

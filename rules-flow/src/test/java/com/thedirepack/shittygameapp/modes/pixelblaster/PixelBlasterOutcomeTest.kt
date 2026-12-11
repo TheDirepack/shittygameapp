@@ -81,6 +81,18 @@ class PixelBlasterOutcomeTest {
     }
 
     @Test
+    fun `a blaster whose matching pixel is only in another lane is still able to work`() {
+        // The color-1 pixel sits in lane 1, but the blaster sits in lane 0. The belt rotates,
+        // so the blaster must be treated as able to work, not as a loss.
+        val s = state(
+            listOf(".1"),
+            queue = emptyList(),
+            belt = listOf(blaster("a", 1, 2), null),
+        )
+        assertEquals(Outcome.RUNNING, PixelBlasterOutcome.evaluate(s))
+    }
+
+    @Test
     fun `win takes precedence over loss when the last hit empties the board`() {
         // One pixel, one blaster with exactly one ammo, nothing queued: the final hit wins,
         // even though "nothing can fire and nothing can be dispatched" would otherwise hold.

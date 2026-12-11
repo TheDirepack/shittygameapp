@@ -19,9 +19,9 @@ class PixelBlasterGeneratorTest {
 
     @Test
     fun `is deterministic per seed and level index`() {
-        for (seed in 1L..20L) {
-            assertEquals(generator.generate(seed, 0), generator.generate(seed, 0))
-            assertEquals(generator.generate(seed, 3), generator.generate(seed, 3))
+        for (seed in 1L..100L) {
+            assertEquals("seed $seed level 0", generator.generate(seed, 0), generator.generate(seed, 0))
+            assertEquals("seed $seed level 3", generator.generate(seed, 3), generator.generate(seed, 3))
         }
     }
 
