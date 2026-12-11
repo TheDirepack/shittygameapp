@@ -29,6 +29,30 @@ On this machine, the build used JDK 21.0.13.1 at `/home/max/.local/share/jdks/jd
 
 The standard registry contains 18 working modes: `ant_art`, `stack_sort`, `arrow_escape`, `block_exit`, `shape_board`, `tray_triples`, `connect_pairs`, `region_logic`, `merge_drop`, `parking_loop`, `pixel_blaster`, `cargo_sort`, `sand_pits`, `rope_release`, `collect_run`, `gate_battle`, `scene_fix`, and `node_capture`.
 
-## Not verified
+## Emulator
 
-Reference games were not installed or observed in the emulator. The emulator booted, but `agent-device` failed with `Daemon request timed out` on `apps` and `open com.android.vending --foreground`; `device_screenshot` then failed because the device hub could not complete the request. No emulator-based gameplay, performance, or reference-fidelity claim is made.
+The app was installed and played on the local Android emulator after repairing it:
+
+- AVD `ConstructionCalc_API_36` (Android 16, x86_64, AOSP default image, 1080x2340).
+- The AVD's userdata image was corrupt (`EIO` reading `/data/.../runtime-permissions.xml`, `fs-verity FILE CORRUPTED`), which kept `system_server` from finishing boot and made the device hub time out. Deleting the qcow2 overlays and letting the hub boot a clean userdata fixed it; `sys.boot_completed` is now `1` and `device_screenshot` succeeds.
+- `app-debug.apk` installs and runs. Launching `com.thedirepack.shittygameapp` shows the ant-art board; tapping a queued source and `Step` placed the art and reduced "pixels left" from 55 to 51.
+
+## Reference games
+
+The reference pack's store listings were downloaded from APKPure and could not be run on this emulator. The AVD reports `ro.product.cpu.abilist=x86_64` only, with no 32-bit or ARM translation, and no Play Store (`PlayStore.enabled=no`, default image). Every checked listing ships ARM native code:
+
+| Game | Package | Observed |
+|---|---|---|
+| Water Sort | `com.gma.water.sort.puzzle` | XAPK contains only `config.arm64_v8a.apk`; install fails `INSTALL_FAILED_NO_MATCHING_ABIS` |
+| Flow Free | `com.bigduckgames.flow` | XAPK contains only `config.armeabi_v7a.apk`; base+en install fails `INSTALL_FAILED_MISSING_SPLIT`, all splits fail `NO_MATCHING_ABIS` |
+| Color Block Jam | `com.GybeGames.ColorBlockJam` | base APK install fails `INSTALL_FAILED_MISSING_SPLIT` (required splits are ARM) |
+| Sand Loop, Hole.io | `com.pc.sand.loop`, `io.voodoo.holeio` | base APKs require ARM splits; same pattern |
+
+So no Android reference gameplay was observed. An ARM-capable image or physical device is required; this machine's only system image is `android-36/default/x86_64`.
+
+The one reference that does not need Android is **2048** (the pack's `S72`, a browser game). Its official source was read instead of played: `gabrielecirulli/2048` `js/game_manager.js`.
+
+- Matches `merge_drop`: one seeded spawn per changed move, 2 with probability 0.9 and 4 with 0.1, 2 starting tiles, each tile merges at most once per action, front-most pair merges first, score adds the merged tier, no-op slides do nothing, game over when neither a move nor a merge exists.
+- Deliberate differences: `merge_drop` caps tiles at 2048 (2048+2048 does not merge; `MergeDropTierPolicy`) and never reports `WON`, because it is an endless score mode. The reference merges past 2048 after "keep playing". `merge_drop` also has a one-level undo, which the reference lacks.
+
+No performance or reference-fidelity claim is made for the games that could not run.
