@@ -87,7 +87,7 @@ Cargo moves through a loop while receiving boxes remain fixed. Source queues rel
 
 Entry points: `SandPitsMode`, `SandPitsGenerator`.
 
-Bounded integer grid of empty/wall/colored grains and separate movable receivers. Each deterministic step moves a grain at most once, bottom-up, with a documented lateral tie-break. Compatible open receiver mouths remove field grains and increment fill atomically; wrong colors never disappear. Conserve `initial = field + in-flight + received + declared_loss`. Generate simple reachable chambers and replay bounded input/settle witnesses without rigid bodies.
+Bounded integer grid of empty/wall/colored grains and separate movable receivers. Each deterministic step moves a grain at most once, bottom-up, with a documented lateral tie-break. Compatible open receiver mouths remove field grains and increment fill atomically; wrong colors never enter or fill a receiver. Incompatible or otherwise uncollectible exits are removed and counted as declared loss. Conserve `initial = field + in-flight + received + declared_loss`. Generate simple reachable chambers and replay bounded input/settle witnesses without rigid bodies.
 
 ## rules-action packages and games
 

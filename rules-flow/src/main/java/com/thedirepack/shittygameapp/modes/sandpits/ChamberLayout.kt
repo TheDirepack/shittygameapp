@@ -38,8 +38,8 @@ internal object ChamberLayoutBuilder {
 
     fun build(seed: Long, levelIndex: Int): ChamberLayout {
         val rng = Random(mixSeed(seed, levelIndex))
-        val chamberCount = minOf(1 + levelIndex, MAX_CHAMBERS)
-        val grainsPerChamber = minOf(4 + levelIndex, MAX_GRAINS_PER_CHAMBER)
+        val chamberCount = 1 + minOf(levelIndex, MAX_CHAMBERS - 1)
+        val grainsPerChamber = 4 + minOf(levelIndex, MAX_GRAINS_PER_CHAMBER - 4)
         val width = chamberCount * STRIDE + 1
         val height = grainsPerChamber + HEADROOM_ROWS
         val colorBase = Math.floorMod(levelIndex + seed.toInt(), 6)
