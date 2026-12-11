@@ -4,6 +4,7 @@ import com.thedirepack.shittygameapp.core.Outcome
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
  * Deterministic geometry, growth and outcome rules for collect_run.
@@ -63,6 +64,47 @@ internal object CollectRunRules {
                 val dx = x - clampToAxis(x, cx.toDouble(), (cx + 1).toDouble())
                 val dy = y - clampToAxis(y, cy.toDouble(), (cy + 1).toDouble())
                 if (dx * dx + dy * dy <= radius * radius) return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * Swept circle-vs-wall check for a cardinal move, plus the destination boundary check.
+     * For each wall, the perpendicular distance determines the exact horizontal or vertical
+     * reach of the circle; intersecting that expanded interval anywhere along the center path
+     * blocks the whole move. This prevents tunnelling without approximating curved corners.
+     */
+    fun circlePathHitsBlockedCell(
+        state: CollectRunState,
+        fromX: Double,
+        fromY: Double,
+        toX: Double,
+        toY: Double,
+        radius: Double,
+    ): Boolean {
+        if (circleHitsBlockedCell(state, toX, toY, radius)) return true
+        if (fromX == toX && fromY == toY) return false
+        require(fromX == toX || fromY == toY) { "collect_run movement must be cardinal" }
+
+        val radiusSquared = radius * radius
+        for (wall in state.walls) {
+            if (fromY == toY) {
+                val dy = fromY - clampToAxis(fromY, wall.y.toDouble(), (wall.y + 1).toDouble())
+                val remaining = radiusSquared - dy * dy
+                if (remaining < 0.0) continue
+                val reach = sqrt(remaining)
+                val minCenterX = min(fromX, toX)
+                val maxCenterX = max(fromX, toX)
+                if (maxCenterX >= wall.x - reach && minCenterX <= wall.x + 1 + reach) return true
+            } else {
+                val dx = fromX - clampToAxis(fromX, wall.x.toDouble(), (wall.x + 1).toDouble())
+                val remaining = radiusSquared - dx * dx
+                if (remaining < 0.0) continue
+                val reach = sqrt(remaining)
+                val minCenterY = min(fromY, toY)
+                val maxCenterY = max(fromY, toY)
+                if (maxCenterY >= wall.y - reach && minCenterY <= wall.y + 1 + reach) return true
             }
         }
         return false

@@ -33,7 +33,7 @@ class CollectRunGenerator : ModeLevelGenerator<CollectRunState, CollectRunAction
         val rng = Random(mixSeed(seed, levelIndex))
         val size = (BASE_SIZE + levelIndex / SIZE_STEP).coerceAtMost(MAX_SIZE)
         val spawn = Cell(size / 2, size / 2)
-        val pickupCount = (BASE_PICKUPS + levelIndex).coerceIn(MIN_PICKUPS, MAX_PICKUPS)
+        val pickupCount = BASE_PICKUPS + minOf(levelIndex, MAX_PICKUPS - BASE_PICKUPS)
 
         val layout = buildLayout(rng, size, spawn, pickupCount)
         val pickups = placePickups(rng, layout, spawn, pickupCount)

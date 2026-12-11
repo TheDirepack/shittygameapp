@@ -79,7 +79,15 @@ class CollectRunController(
         if (intent != CollectRunDirection.NONE) {
             val targetX = s.player.x + intent.dx * s.movePerStep
             val targetY = s.player.y + intent.dy * s.movePerStep
-            if (CollectRunRules.circleHitsBlockedCell(s, targetX, targetY, CollectRunRules.PLAYER_BODY_RADIUS)) {
+            if (CollectRunRules.circlePathHitsBlockedCell(
+                    s,
+                    s.player.x,
+                    s.player.y,
+                    targetX,
+                    targetY,
+                    CollectRunRules.PLAYER_BODY_RADIUS,
+                )
+            ) {
                 changes += CollectRunChange.Blocked(intent)
             } else {
                 changes += CollectRunChange.Moved(s.player.x, s.player.y, targetX, targetY)

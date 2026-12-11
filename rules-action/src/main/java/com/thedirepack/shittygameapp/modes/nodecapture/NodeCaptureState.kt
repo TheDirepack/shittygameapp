@@ -66,7 +66,7 @@ data class NodeCaptureState(
                     packet.to < nodes.size &&
                     edges.any { it.connects(packet.from, packet.to) } &&
                     packet.launchTick in 1..tick &&
-                    packet.arrivalTick >= tick
+                    packet.arrivalTick > tick
             },
         ) { "packet violates map or timing invariants" }
 

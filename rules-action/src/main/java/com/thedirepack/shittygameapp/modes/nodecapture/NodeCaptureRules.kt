@@ -213,7 +213,9 @@ object NodeCaptureRules {
             val midState = state.copy(
                 nodes = nodes,
                 links = links,
-                packets = packets,
+                // A completed-tick snapshot never contains packets already due at that tick.
+                // Arrival resolution below still uses the separate, unfiltered packet list.
+                packets = packets.filter { it.arrivalTick > nextTick },
                 nextPacketSeq = nextSeq,
                 tick = nextTick,
             )
