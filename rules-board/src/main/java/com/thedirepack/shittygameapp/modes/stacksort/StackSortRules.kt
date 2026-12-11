@@ -104,12 +104,45 @@ object StackSortRules {
         return Triple(newStacks.toList(), result.moved.size, result.moved.first())
     }
 
+    /** Reverts [move] through the canonical transfer with an all-or-nothing restore policy. */
+    fun applyUndo(
+        stacks: List<List<Int>>,
+        capacity: Int,
+        move: StackSortMove,
+    ): List<List<Int>> {
+        val movedItems = stacks[move.toIndex].takeLast(move.count)
+        check(movedItems.size == move.count && movedItems.all { it == move.color }) {
+            "undo history is inconsistent with the board: top ${move.count} items of stack " +
+                "${move.toIndex} are not the recorded ${move.color} run"
+        }
+        val result = mechanicTransfer(
+            stacks = stacks,
+            capacity = capacity,
+            fromIndex = move.toIndex,
+            toIndex = move.fromIndex,
+            count = move.count,
+            policy = StackSortRestorePolicy,
+        )
+        check(result.accepted) {
+            when (result.rejectionCode) {
+                "DESTINATION_FULL", "PARTIAL_NOT_ALLOWED" -> "undo would overflow stack ${move.fromIndex}"
+                else -> "canonical undo was rejected: ${result.rejectionCode}"
+            }
+        }
+        val newStacks = stacks.toMutableList()
+        newStacks[move.toIndex] = result.source.contents.asReversed()
+        newStacks[move.fromIndex] = result.destination.contents
+        return newStacks.toList()
+    }
+
     /** Adapts stack endpoints to the canonical take-front/append-back container transfer. */
     private fun mechanicTransfer(
         stacks: List<List<Int>>,
         capacity: Int,
         fromIndex: Int,
         toIndex: Int,
+        count: Int = topRunLength(stacks[fromIndex]),
+        policy: TransferPolicy<Int> = StackSortTransferPolicy,
     ): TransferResult<Int> {
         val source = Container(
             id = "stack-$fromIndex",
@@ -124,13 +157,25 @@ object StackSortRules {
         return transferMechanic.transfer(
             source = source,
             destination = destination,
-            count = topRunLength(stacks[fromIndex]),
-            policy = StackSortTransferPolicy,
+            count = count,
+            policy = policy,
         )
     }
 
+    /** Forward policy: items may only stack on their own color, and partial moves are legal. */
     private object StackSortTransferPolicy : TransferPolicy<Int> {
         override fun canTransfer(item: Int, source: Container<Int>, destination: Container<Int>): Boolean =
             destination.contents.isEmpty() || destination.contents.last() == item
+    }
+
+    /**
+     * Undo policy: the recorded run is restored as one block. Undo history is only recorded
+     * for accepted moves, so the source stack always still holds the run and no partial
+     * restore is ever reasonable.
+     */
+    private object StackSortRestorePolicy : TransferPolicy<Int> {
+        override fun canTransfer(item: Int, source: Container<Int>, destination: Container<Int>): Boolean = true
+
+        override fun allowPartialTransfer(): Boolean = false
     }
 }

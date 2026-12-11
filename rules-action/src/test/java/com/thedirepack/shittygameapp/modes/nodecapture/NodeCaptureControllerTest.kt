@@ -83,7 +83,9 @@ class NodeCaptureControllerTest {
         assertEquals("node_capture", mode.id)
         assertEquals(1, mode.rulesVersion)
         val created = mode.create(level(completeState()))
-        assertTrue(created is NodeCaptureController)
+        assertEquals("node_capture", created.level.gameId)
+        assertEquals(1, created.level.rulesVersion)
+        assertEquals("node_capture", created.level.generatorId)
     }
 
     @Test
@@ -281,20 +283,18 @@ class NodeCaptureControllerTest {
         assertEquals(0, launched.packet.from)
         assertTrue(controller.dispatch(NodeCaptureAction.CancelLink(0, 2)).accepted)
         assertEquals(2, controller.state.movesMade)
-        var arrived: NodeCaptureChange.PacketArrived? = null
+        val arrivals = ArrayList<NodeCaptureChange.PacketArrived>()
         for (i in 5..8) {
             val tick = controller.step()
             assertTrue(
                 "no launches from the canceled route",
                 tick.changes.none { it is NodeCaptureChange.PacketLaunched && it.packet.from == 0 },
             )
-            tick.changes.filterIsInstance<NodeCaptureChange.PacketArrived>()
-                .firstOrNull { it.packet.seq == launched.packet.seq }
-                ?.let { arrived = it }
+            arrivals += tick.changes.filterIsInstance<NodeCaptureChange.PacketArrived>()
         }
-        assertTrue("packet must survive route cancellation", arrived != null)
-        assertEquals(7, arrived!!.packet.arrivalTick)
-        assertEquals(NodeCaptureArrivalResult.WEAKENED, arrived!!.result)
+        val arrived = arrivals.single { it.packet.seq == launched.packet.seq }
+        assertEquals(7, arrived.packet.arrivalTick)
+        assertEquals(NodeCaptureArrivalResult.WEAKENED, arrived.result)
         assertEquals(1, controller.state.nodes[2].strength)
         assertTrue(controller.state.links.none { it.from == 0 })
     }

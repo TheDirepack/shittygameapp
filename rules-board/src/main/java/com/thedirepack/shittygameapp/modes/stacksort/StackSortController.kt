@@ -88,24 +88,14 @@ class StackSortController(
         val move = s.undoHistory.lastOrNull()
             ?: return GameActionResult(accepted = false, state = s, rejectionCode = StackSortRejection.NOTHING_TO_UNDO)
 
-        val source = s.stacks[move.toIndex]
-        val movedItems = source.takeLast(move.count)
-        check(movedItems.size == move.count && movedItems.all { it == move.color }) {
-            "undo history is inconsistent with the board: top ${move.count} items of stack ${move.toIndex} are not the recorded ${move.color} run"
-        }
-        val destination = s.stacks[move.fromIndex]
-        check(destination.size + move.count <= s.capacity) {
-            "undo would overflow stack ${move.fromIndex}"
-        }
-
-        val newStacks = s.stacks.toMutableList()
-        newStacks[move.toIndex] = source.subList(0, source.size - move.count).toList()
-        newStacks[move.fromIndex] = destination + movedItems
+        // The restore is committed by the canonical transfer mechanic, exactly as the
+        // forward move is; only the undo history and win re-evaluation live here.
+        val newStacks = StackSortRules.applyUndo(s.stacks, s.capacity, move)
 
         // Undoing can complete a homogeneous stack, so re-evaluate the win rule.
         val won = StackSortRules.isWon(newStacks, s.capacity)
         currentState = s.copy(
-            stacks = newStacks.toList(),
+            stacks = newStacks,
             undoHistory = s.undoHistory.dropLast(1),
             outcome = if (won) Outcome.WON else Outcome.RUNNING,
         )

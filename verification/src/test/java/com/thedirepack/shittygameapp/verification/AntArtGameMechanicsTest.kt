@@ -5,6 +5,7 @@ import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.core.RejectionReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -317,6 +318,31 @@ class AntArtGameMechanicsTest {
         assertEquals(Outcome.WON, restored.state.outcome)
         assertEquals(RejectionReason.GAME_FINISHED, restored.dispatch("a").rejectionReason)
         assertTrue(restored.step().removals.isEmpty())
+    }
+
+    @Test
+    fun `restored terminal loss state stays terminal and rejects dispatch`() {
+        val spec = handSpec(1, 1, gridOf(1, 1, "2"), listOf(source("a", 1, 1)))
+        val g = game(spec)
+        g.dispatch("a") // art is blue, the job is red -> LOST
+        assertEquals(Outcome.LOST, g.state.outcome)
+        val restored = AntArtGame(spec, g.state)
+        assertEquals(g.state, restored.state)
+        assertEquals(Outcome.LOST, restored.state.outcome)
+        // A restored loss is not recomputed into a running game.
+        assertEquals(RejectionReason.GAME_FINISHED, restored.dispatch("a").rejectionReason)
+        assertTrue(restored.step().removals.isEmpty())
+        assertEquals(Outcome.LOST, restored.state.outcome)
+    }
+
+    @Test
+    fun `restoring a state from a differently shaped level is refused`() {
+        val small = handSpec(2, 1, gridOf(2, 1, "11"), listOf(source("a", 1, 2)))
+        val wide = handSpec(3, 1, gridOf(3, 1, "111"), listOf(source("a", 1, 3)))
+        val foreignState = AntArtGame(wide).state
+        assertThrows(IllegalArgumentException::class.java) {
+            AntArtGame(small, foreignState)
+        }
     }
 
     @Test

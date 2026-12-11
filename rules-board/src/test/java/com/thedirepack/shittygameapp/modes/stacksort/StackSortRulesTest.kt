@@ -104,4 +104,20 @@ class StackSortRulesTest {
         assertEquals(listOf(2, 1, 1, 1), newStacks[1])
         assertEquals(emptyList<Int>(), newStacks[2])
     }
+
+    @Test
+    fun `applyUndo restores the recorded run through the canonical transfer`() {
+        val stacks = listOf(listOf(1, 1), emptyList(), listOf(2, 1, 1))
+        val restored = StackSortRules.applyUndo(stacks, 4, StackSortMove(1, 2, 2, 1))
+        assertEquals(listOf(listOf(1, 1), listOf(1, 1), listOf(2)), restored)
+    }
+
+    @Test
+    fun `applyUndo throws when the destination would overflow`() {
+        val stacks = listOf(listOf(1, 1, 1, 1), listOf(1), emptyList())
+        val error = org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            StackSortRules.applyUndo(stacks, 4, StackSortMove(0, 1, 1, 1))
+        }
+        assertTrue(error.message!!.contains("undo would overflow"))
+    }
 }
