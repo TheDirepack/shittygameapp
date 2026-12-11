@@ -96,7 +96,7 @@ class GateBattleGenerator : ModeLevelGenerator<GateBattleState, GateBattleAction
 
         // 3. Waves: finite defense tuned so exactly `hits` shots of the
         //    produced strength destroy each wave, in attack order.
-        val waveCount = 1 + (levelIndex % MAX_WAVES_PER_LEVEL)
+        val waveCount = 1 + (levelIndex % WAVE_COUNT_CYCLE)
         val defenses = mutableListOf<Int>()
         var shotsNeeded = 0
         repeat(waveCount) {
@@ -165,7 +165,7 @@ class GateBattleGenerator : ModeLevelGenerator<GateBattleState, GateBattleAction
         const val STRENGTH_CAP = 100
         const val DECOY_MIN = 1
         const val DECOY_RANGE = 2
-        const val MAX_WAVES_PER_LEVEL = 3
+        const val WAVE_COUNT_CYCLE = 3
         const val MAX_HITS_PER_WAVE = 2
         const val SPARE_SHOT_RANGE = 2
 
