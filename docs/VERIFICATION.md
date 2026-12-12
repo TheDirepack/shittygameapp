@@ -39,16 +39,25 @@ The app was installed and played on the local Android emulator after repairing i
 
 ## Reference games
 
-The reference pack's store listings were downloaded from APKPure and could not be run on this emulator. The AVD reports `ro.product.cpu.abilist=x86_64` only, with no 32-bit or ARM translation, and no Play Store (`PlayStore.enabled=no`, default image). Every checked listing ships ARM native code:
+The reference pack's store listings were downloaded from APKPure and could not be run on this emulator. The AVD reports `ro.product.cpu.abilist=x86_64` only, with no 32-bit or ARM translation, and no Play Store (`PlayStore.enabled=no`, default image). Every listing's APKPure bundle declares a required ABI split and offers only an ARM one, so the base APK refuses to install alone and the full bundle fails the ABI check:
 
-| Game | Package | Observed |
-|---|---|---|
-| Water Sort | `com.gma.water.sort.puzzle` | XAPK contains only `config.arm64_v8a.apk`; install fails `INSTALL_FAILED_NO_MATCHING_ABIS` |
-| Flow Free | `com.bigduckgames.flow` | XAPK contains only `config.armeabi_v7a.apk`; base+en install fails `INSTALL_FAILED_MISSING_SPLIT`, all splits fail `NO_MATCHING_ABIS` |
-| Color Block Jam | `com.GybeGames.ColorBlockJam` | base APK install fails `INSTALL_FAILED_MISSING_SPLIT` (required splits are ARM) |
-| Sand Loop, Hole.io | `com.pc.sand.loop`, `io.voodoo.holeio` | base APKs require ARM splits; same pattern |
+| Game | Package | ABI split | Install result |
+|---|---|---|---|
+| Water Sort | `com.gma.water.sort.puzzle` | `arm64-v8a` | `INSTALL_FAILED_NO_MATCHING_ABIS` |
+| Ball Sort | `com.GMA.Ball.Sort.Puzzle` | `arm64-v8a` | not attempted (same split) |
+| Flow Free | `com.bigduckgames.flow` | `armeabi-v7a` | `MISSING_SPLIT` without it, `NO_MATCHING_ABIS` with it |
+| Color Block Jam | `com.GybeGames.ColorBlockJam` | `armeabi-v7a` | `INSTALL_FAILED_MISSING_SPLIT` |
+| Sand Loop | `com.pc.sand.loop` | `arm64-v8a` | `INSTALL_FAILED_MISSING_SPLIT` |
+| Hole.io | `io.voodoo.holeio` | `armeabi-v7a` | `INSTALL_FAILED_MISSING_SPLIT` |
+| Mob Control | `com.vincentb.MobControl` | `armeabi-v7a` | `INSTALL_FAILED_MISSING_SPLIT` |
+| Tower War | `games.vaveda.militaryoverturn` | `arm64-v8a` | not attempted (same split) |
+| Parking Loop | `com.loop.packedloop` | `arm64-v8a` | not attempted (same split) |
+| Pixel Flow | `com.loomgames.pixelflow` | `arm64-v8a` | `INSTALL_FAILED_MISSING_SPLIT` |
+| Cut the Rope | `com.zeptolab.ctr.ads` | `armeabi-v7a` | not attempted (same split) |
 
-So no Android reference gameplay was observed. An ARM-capable image or physical device is required; this machine's only system image is `android-36/default/x86_64`.
+The ABI split column was read from each APKPure bundle's zip central directory, so it is observed rather than inferred for all eleven. No reference game package is installed on the device; only the app under test and the agent-device helpers are present.
+
+So no Android reference gameplay was observed. An ARM-capable image or physical device is required; this machine's only system image is `android-36/default/x86_64`. A Step 5 Preview delegate reproduced the two install failures independently and reached the same verdict.
 
 The one reference that does not need Android is **2048** (the pack's `S72`, a browser game). Its official source was read instead of played: `gabrielecirulli/2048` `js/game_manager.js`.
 
