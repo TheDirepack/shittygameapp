@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import com.thedirepack.shittygameapp.R
@@ -28,9 +30,23 @@ import com.thedirepack.shittygameapp.game.GameUiState
 import com.thedirepack.shittygameapp.game.GameViewModel
 
 @Composable
-fun AntArtScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
+fun AntArtScreen(
+    viewModel: GameViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.uiState.collectAsState()
-    Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            ModeTopBar(
+                title = stringResource(R.string.mode_ant_art_title),
+                levelIndex = state.levelIndex,
+                onBack = onBack,
+                onRestart = viewModel::restartLevel,
+            )
+        },
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -41,17 +57,19 @@ fun AntArtScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
         ) {
             HeaderRow(state = state, onSelectStrategy = viewModel::selectStrategy)
             state.target?.let { TargetGrid(it) }
-            SectionLabel(stringResource(R.string.section_queue))
+            SectionLabel(stringResource(R.string.section_queue_count, state.queuedSources.size))
             SourceQueuePanel(
                 sources = state.queuedSources,
                 onDispatchFront = viewModel::dispatchFrontSource,
             )
             Text(
-                text = stringResource(R.string.queue_hint),
+                text = stringResource(
+                    if (state.activeJobs.size >= state.maxActiveSlots) R.string.slots_full_hint else R.string.queue_hint,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SectionLabel(stringResource(R.string.section_slots))
+            SectionLabel(stringResource(R.string.section_slots_count, state.activeJobs.size, state.maxActiveSlots))
             ActiveSlotsPanel(activeJobs = state.activeJobs, maxActiveSlots = state.maxActiveSlots)
             ControlsRow(
                 state = state,
@@ -92,6 +110,7 @@ private fun HeaderRow(state: GameUiState, onSelectStrategy: (String) -> Unit) {
                     selected = strategy.id == state.generatorId,
                     onClick = { onSelectStrategy(strategy.id) },
                     label = { Text(strategy.label) },
+                    modifier = Modifier.semantics { contentDescription = "Generator strategy ${strategy.label}" },
                 )
             }
         }

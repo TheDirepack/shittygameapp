@@ -15,4 +15,6 @@ object ArtPalette {
     )
 
     fun colorFor(id: ColorId): Color = colors[(id.value - 1) % colors.size]
+
+    fun colorForIndex(index: Int): Color = colors[((index - 1).coerceAtLeast(0)) % colors.size]
 }

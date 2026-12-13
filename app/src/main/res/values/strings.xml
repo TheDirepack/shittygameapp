@@ -1,16 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Shitty Game App</string>
+    <string name="mode_hub_title">Minigames</string>
+    <string name="mode_hub_subtitle">Choose a playable mode. Progress saves locally per mode.</string>
+    <string name="play_mode">Play</string>
+    <string name="back_to_modes">Modes</string>
+    <string name="back_to_modes_cd">Back to mode selector</string>
+    <string name="restart_level_cd">Restart level</string>
+    <string name="level_badge">Lv %1$d</string>
+
+    <string name="mode_ant_art_title">Ant Art</string>
+    <string name="mode_ant_art_desc">Dispatch front color sources into active slots to clear pixel art.</string>
+    <string name="mode_rope_release_title">Rope Release</string>
+    <string name="mode_rope_release_desc">Swipe or cut ropes in order to swing and drop into the goal.</string>
+    <string name="mode_collect_run_title">Collect Run</string>
+    <string name="mode_collect_run_desc">Steer around obstacles to absorb pickups and grow larger.</string>
+    <string name="mode_crowd_lanes_title">Crowd Lanes</string>
+    <string name="mode_crowd_lanes_desc">Aim and hold fire to multiply crowds through gates and breach barriers.</string>
+    <string name="mode_stack_sort_title">Stack Sort</string>
+    <string name="mode_stack_sort_desc">Tap stacks to group matching colors into full containers.</string>
+    <string name="mode_merge_drop_title">Merge Drop</string>
+    <string name="mode_merge_drop_desc">Swipe tiles on a 4x4 grid to merge matching values.</string>
+
     <string name="level_title">Level %1$d</string>
     <string name="pixels_remaining">%1$d pixels left</string>
     <string name="section_queue">Queue</string>
+    <string name="section_queue_count">Queue (%1$d)</string>
     <string name="queue_hint">Tap the glowing front source to send it.</string>
+    <string name="slots_full_hint">Slots full — wait or tap Step</string>
     <string name="section_slots">Active slots</string>
+    <string name="section_slots_count">Active slots (%1$d/%2$d)</string>
     <string name="auto_on">Auto: on</string>
     <string name="auto_off">Auto: off</string>
     <string name="step_now">Step</string>
     <string name="restart">Restart</string>
     <string name="next_level">Next level</string>
+    <string name="undo">Undo</string>
     <string name="outcome_won">Cleared!</string>
     <string name="outcome_lost">No moves left</string>
+
+    <string name="rope_stars">Stars: %1$d/%2$d</string>
+    <string name="rope_uncut">Ropes: %1$d</string>
+    <string name="rope_phase_suspended">Suspended</string>
+    <string name="rope_phase_swinging">Swinging</string>
+    <string name="rope_phase_falling">Falling</string>
+    <string name="rope_phase_captured">Captured!</string>
+    <string name="rope_lost_bounds">Fell out of bounds</string>
+    <string name="rope_lost_resting">Stopped on barrier</string>
+    <string name="rope_lost_flight">Flight time expired</string>
+    <string name="rope_hint">Swipe across a rope or tap a cut button below.</string>
+    <string name="rope_cut_button">Cut %1$s</string>
+    <string name="rope_cut_cd">Cut rope %1$s</string>
+
+    <string name="collect_mode_all">Collect All</string>
+    <string name="collect_mode_timed">Timed Score</string>
+    <string name="collect_picked">Picked: %1$d/%2$d</string>
+    <string name="collect_score_target">Score: %1$d/%2$d</string>
+    <string name="collect_time_left">Time: %1$dt</string>
+    <string name="collect_size">Size %1$d</string>
+    <string name="collect_hint">Drag on the field or tap directions to steer.</string>
+    <string name="collect_lost_time">Time ran out</string>
+    <string name="dir_up">Up</string>
+    <string name="dir_down">Down</string>
+    <string name="dir_left">Left</string>
+    <string name="dir_right">Right</string>
+    <string name="dir_stop">Stop</string>
+
+    <string name="crowd_target_hp">Target HP: %1$d/%2$d</string>
+    <string name="crowd_barrier_progress">Barrier: %1$d/%2$d</string>
+    <string name="crowd_barrier_open">Barrier: OPEN</string>
+    <string name="crowd_ammo">Ammo: %1$d</string>
+    <string name="crowd_lane_button">Lane %1$d</string>
+    <string name="crowd_fire_hold">Fire: ON</string>
+    <string name="crowd_fire_idle">Fire: OFF</string>
+    <string name="crowd_hint">Hold &amp; drag on the rail below or use lane/fire controls.</string>
+    <string name="crowd_rail_label">Hold &amp; drag to aim and fire</string>
+    <string name="crowd_lost_ammo">Out of ammo</string>
+
+    <string name="stack_hint">Tap a source stack, then tap a matching or empty stack.</string>
+    <string name="stack_selected">Selected stack %1$d</string>
+    <string name="stack_none_selected">No stack selected</string>
+    <string name="stack_cd">Stack %1$d with %2$d items</string>
+
+    <string name="merge_score">Score: %1$d</string>
+    <string name="merge_best_tile">Max tile: %1$d</string>
+    <string name="merge_hint">Swipe the board or use direction buttons to slide and merge.</string>
 </resources>

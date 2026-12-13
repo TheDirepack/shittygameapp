@@ -1,0 +1,23 @@
+package com.thedirepack.shittygameapp.game
+
+import androidx.annotation.StringRes
+import com.thedirepack.shittygameapp.R
+
+/** Playable minigames exposed in the mode hub. Limited strictly to complete vertical slices. */
+enum class PlayableMode(
+    val id: String,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val descriptionRes: Int,
+) {
+    ANT_ART("ant_art", R.string.mode_ant_art_title, R.string.mode_ant_art_desc),
+    ROPE_RELEASE("rope_release", R.string.mode_rope_release_title, R.string.mode_rope_release_desc),
+    COLLECT_RUN("collect_run", R.string.mode_collect_run_title, R.string.mode_collect_run_desc),
+    CROWD_LANES("crowd_lanes", R.string.mode_crowd_lanes_title, R.string.mode_crowd_lanes_desc),
+    STACK_SORT("stack_sort", R.string.mode_stack_sort_title, R.string.mode_stack_sort_desc),
+    MERGE_DROP("merge_drop", R.string.mode_merge_drop_title, R.string.mode_merge_drop_desc),
+    ;
+
+    companion object {
+        fun fromId(id: String?): PlayableMode? = entries.firstOrNull { it.id == id }
+    }
+}

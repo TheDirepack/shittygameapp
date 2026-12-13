@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.thedirepack.shittygameapp.core.SourceContainer
 
@@ -47,7 +49,17 @@ fun SourceQueuePanel(
                             ArtPalette.colorFor(source.color).copy(alpha = 0.35f)
                         },
                     )
-                    .then(if (isFront) Modifier.clickable(onClick = onDispatchFront) else Modifier)
+                    .then(
+                        if (isFront) {
+                            Modifier
+                                .semantics {
+                                    contentDescription = "Dispatch front source color ${source.color.value} quota ${source.quota}"
+                                }
+                                .clickable(onClick = onDispatchFront)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {

@@ -26,7 +26,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private var game: AntArtGame
     private var currentSpec: LevelSpec
-    private var inBackground = false
+    private var inBackground = true
 
     private val _uiState: MutableStateFlow<GameUiState>
     val uiState: StateFlow<GameUiState>
