@@ -17,6 +17,8 @@ import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsGenerator
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsMode
 import com.thedirepack.shittygameapp.modes.gatebattle.GateBattleGenerator
 import com.thedirepack.shittygameapp.modes.gatebattle.GateBattleMode
+import com.thedirepack.shittygameapp.modes.gatebattle.CrowdLaneGenerator
+import com.thedirepack.shittygameapp.modes.gatebattle.CrowdLaneMode
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropGenerator
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropMode
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureGenerator
@@ -59,6 +61,7 @@ object StandardGameRegistry {
             bindingOf(RopeReleaseMode(), RopeReleaseGenerator()),
             bindingOf(CollectRunMode(), CollectRunGenerator()),
             bindingOf(GateBattleMode(), GateBattleGenerator()),
+            bindingOf(CrowdLaneMode(), CrowdLaneGenerator()),
             bindingOf(SceneFixMode(), SceneFixGenerator()),
             bindingOf(NodeCaptureMode(), NodeCaptureGenerator()),
         ),

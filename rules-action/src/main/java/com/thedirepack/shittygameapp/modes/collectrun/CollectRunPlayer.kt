@@ -5,6 +5,7 @@ data class CollectRunPlayer(
     val x: Double,
     val y: Double,
     val intent: CollectRunDirection = CollectRunDirection.NONE,
+    val vectorIntent: CollectRunAction.SetVectorIntent? = null,
 ) {
     init {
         require(x.isFinite() && y.isFinite()) { "player position must be finite" }

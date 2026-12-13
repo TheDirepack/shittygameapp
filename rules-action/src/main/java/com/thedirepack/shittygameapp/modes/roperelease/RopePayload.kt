@@ -2,7 +2,7 @@ package com.thedirepack.shittygameapp.modes.roperelease
 
 /** Lifecycle of the point payload. */
 enum class RopePayloadPhase {
-    /** Held by at least one uncut joint; steps are documented no-ops. */
+    /** Held by at least one uncut joint. Partial cuts allow constrained movement. */
     SUSPENDED,
 
     /** Every joint cut; integrating under gravity with barrier collision each tick. */

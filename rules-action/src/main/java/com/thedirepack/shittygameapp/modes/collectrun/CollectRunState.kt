@@ -9,8 +9,8 @@ import com.thedirepack.shittygameapp.core.Outcome
  * Everything needed to continue the game is carried here, including the static board description,
  * so restoring a snapshot reproduces the exact future trajectory and no hidden runtime state exists.
  *
- * The mode is a finite collection objective: the outcome becomes [Outcome.WON] exactly when every
- * pickup has been absorbed. There is no hazard or timer in v1, so [Outcome.LOST] is unused.
+ * The default objective wins when every pickup is absorbed. Timed score objectives compare the
+ * points from collected pickups to the target before checking the logical-step deadline.
  *
  * Positions are cell-center based doubles. [movePerStep] is the distance advanced per logical step
  * (1.0 cell by default, keeping positions on centers). The body collision radius is fixed in
@@ -30,7 +30,9 @@ data class CollectRunState(
     val pickupRadius: Double,
     val movePerStep: Double,
     override val outcome: Outcome = Outcome.RUNNING,
+    val objective: CollectRunObjective = CollectRunObjective.CollectAll,
 ) : ModeState {
+    val score: Long get() = pickups.sumOf { if (it.collected) it.points.toLong() else 0L }
     init {
         require(width in 1..MAX_DIMENSION && height in 1..MAX_DIMENSION) { "board dimensions out of bounds" }
         require(walls.all { it.x in 0 until width && it.y in 0 until height }) { "wall outside board bounds" }

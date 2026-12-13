@@ -5,6 +5,7 @@ import com.thedirepack.shittygameapp.core.GameController
 import com.thedirepack.shittygameapp.core.GameLevel
 import com.thedirepack.shittygameapp.core.GameStepResult
 import com.thedirepack.shittygameapp.core.Outcome
+import com.thedirepack.shittygameapp.core.DistanceConstraints
 
 /**
  * Authoritative `rope_release` controller.
@@ -12,13 +13,11 @@ import com.thedirepack.shittygameapp.core.Outcome
  * Rejection precedence for [dispatch]: `GAME_FINISHED` (terminal outcome), then
  * `JOINT_NOT_FOUND`, then `JOINT_ALREADY_CUT`. Rejections never change state.
  * An accepted cut atomically marks the joint cut and, when it was the last uncut
- * joint, releases the payload into free fall at its current position with zero
- * velocity.
+ * joint, releases the payload into free fall with its current velocity.
  *
  * [step] advances the physics by exactly one fixed tick. While the payload is
- * suspended the step is a documented no-op returning no changes; once released,
- * each tick integrates gravity, resolves barrier collision, and evaluates
- * capture/loss. Terminal states make both dispatch and step inert no-ops.
+ * fully supported the step is a no-op. After a partial cut, remaining tethers
+ * constrain each physics tick. Terminal states make both operations inert.
  */
 class RopeReleaseController(
     override val level: GameLevel<RopeReleaseState, RopeReleaseAction>,
@@ -40,7 +39,9 @@ class RopeReleaseController(
     }
 
     override fun step(): GameStepResult<RopeReleaseState, RopeReleaseChange> {
-        if (state.outcome != Outcome.RUNNING || state.payload.phase != RopePayloadPhase.FALLING) {
+        if (state.outcome != Outcome.RUNNING ||
+            (state.payload.phase == RopePayloadPhase.SUSPENDED && state.joints.none { it.cut })
+        ) {
             return GameStepResult(state, emptyList())
         }
         val advance = RopePhysics.advance(state)
@@ -54,7 +55,16 @@ class RopeReleaseController(
         if (joint.cut) {
             return GameActionResult(false, state, REJECTED_JOINT_ALREADY_CUT)
         }
-        val joints = state.joints.map { if (it.id == jointId) it.copy(cut = true) else it }
+        val anchors = state.world.anchors.associateBy { it.id }
+        val joints = state.joints.map {
+            val anchor = anchors.getValue(it.anchorId)
+            it.copy(
+                cut = it.cut || it.id == jointId,
+                length = it.length ?: DistanceConstraints.distance(
+                    state.payload.x, state.payload.y, anchor.x, anchor.y,
+                ),
+            )
+        }
         val released = joints.all { it.cut }
         val payload = if (released) state.payload.copy(phase = RopePayloadPhase.FALLING) else state.payload
         currentState = state.copy(joints = joints, payload = payload)

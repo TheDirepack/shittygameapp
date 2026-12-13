@@ -11,6 +11,9 @@ sealed interface CollectRunChange {
     /** The intended move was blocked by a wall or the board boundary; the collector did not move. */
     data class Blocked(val direction: CollectRunDirection) : CollectRunChange
 
+    /** A vector movement was blocked on at least one axis. */
+    data class VectorBlocked(val x: Double, val y: Double) : CollectRunChange
+
     /** A pickup was absorbed. [collected] is the total number of pickups absorbed so far, [growthLevel] the resulting growth level. */
     data class PickupCollected(val pickupId: String, val x: Double, val y: Double, val collected: Int, val growthLevel: Int) : CollectRunChange
 }

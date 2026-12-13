@@ -44,7 +44,7 @@ internal fun chance(rng: RopeDeterministicRandom, scale: Double, probability: Do
 /**
  * Draws the anchor/joint suspension above the payload: 1..3 joints with stable
  * ids (`j1`, `j2`, ...) referencing anchors (`a0`, `a1`, ...). Anchor offsets are
- * cosmetic; suspension is static until the last joint is cut.
+ * define the tether geometry once the first joint is cut.
  */
 internal fun buildSuspension(
     rng: RopeDeterministicRandom,

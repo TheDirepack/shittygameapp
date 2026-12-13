@@ -20,10 +20,10 @@ class SessionIntegrationTest {
             "ant_art", "stack_sort", "arrow_escape", "block_exit", "shape_board",
             "tray_triples", "connect_pairs", "region_logic", "merge_drop",
             "parking_loop", "pixel_blaster", "cargo_sort", "sand_pits",
-            "rope_release", "collect_run", "gate_battle", "scene_fix", "node_capture",
+            "rope_release", "collect_run", "gate_battle", "crowd_lanes", "scene_fix", "node_capture",
         )
         assertEquals(expected, registry.games.keys)
-        assertEquals(18, registry.games.size)
+        assertEquals(19, registry.games.size)
         expected.forEach { id ->
             val binding = registry.get(id)
             check(binding != null) { "missing binding $id" }

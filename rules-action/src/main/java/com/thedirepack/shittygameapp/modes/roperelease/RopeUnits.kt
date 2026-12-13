@@ -5,7 +5,8 @@ package com.thedirepack.shittygameapp.modes.roperelease
  *
  * All positions, sizes and velocities are Long micro-units: one world unit equals
  * [MICROS_PER_UNIT] micros. The simulation uses integer arithmetic only, so every
- * platform and run produces bit-identical trajectories.
+ * platform and run produces reproducible integration. Tether projection uses
+ * StrictMath and rounds back to micro-units after each projection.
  *
  * The fixed logical tick is exactly [TICK_NUMERATOR]/[TICK_DENOMINATOR] seconds.
  * Rates are converted once per tick with a single truncating division, which is

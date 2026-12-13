@@ -21,7 +21,7 @@ class StandardRegistryContractTest {
     private val sweepIndices = intArrayOf(0, 1, 2, 3, 7, 9, 64, 1000)
 
     @Test
-    fun `registry exposes exactly the documented 18 games`() {
+    fun `registry exposes exactly the documented games`() {
         Assert.assertEquals(EXPECTED_GAME_IDS.toSet(), registry.games.keys)
         Assert.assertEquals(EXPECTED_GAME_IDS.size, registry.games.size)
         for (id in EXPECTED_GAME_IDS) {

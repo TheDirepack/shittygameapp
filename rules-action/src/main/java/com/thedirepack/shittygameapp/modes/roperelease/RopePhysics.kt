@@ -1,6 +1,9 @@
 package com.thedirepack.shittygameapp.modes.roperelease
 
 import com.thedirepack.shittygameapp.core.Outcome
+import com.thedirepack.shittygameapp.core.DistanceConstraint
+import com.thedirepack.shittygameapp.core.DistanceConstraints
+import com.thedirepack.shittygameapp.core.MovingPoint
 
 /** One physics advance: the next state plus the change records observed during the tick. */
 internal data class RopeAdvance(
@@ -16,27 +19,29 @@ internal data class RopeAdvance(
  *     to the world speed cap (the per-tick movement therefore never exceeds
  *     `maxSpeed / TICK_DENOMINATOR`, so axis sweeps cannot tunnel through barriers
  *     of at least that thickness),
- *  2. the horizontal sweep clamps against the nearest binding barrier face and
+ *  2. remaining tethers project the proposed position and outward velocity,
+ *  3. the horizontal sweep clamps against the nearest binding barrier face and
  *     zeroes the horizontal velocity, recording one HORIZONTAL contact,
- *  3. the vertical sweep does the same, recording one VERTICAL contact,
- *  4. capture is checked first so win takes precedence over any loss in the same
+ *  4. the vertical sweep does the same, recording one VERTICAL contact,
+ *  5. capture is checked first so win takes precedence over any loss in the same
  *     tick, then out-of-bounds, then rest (motionless for `restTickLimit` ticks),
  *     then the flight budget.
  *
- * Barrier faces are the inclusive rect expanded by the payload radius; comparisons
- * are exact integer comparisons, so contacts and captures are reproducible.
+ * Tethers use bounded ordered projection. Barrier faces are inclusive rectangles
+ * expanded by the payload radius. A barrier may limit the projected movement.
  */
 internal object RopePhysics {
 
     fun advance(state: RopeReleaseState): RopeAdvance {
         val world = state.world
         val before = state.payload
-        require(before.phase == RopePayloadPhase.FALLING && state.outcome == Outcome.RUNNING) {
-            "advance requires a falling, running payload"
+        require(before.phase in listOf(RopePayloadPhase.FALLING, RopePayloadPhase.SUSPENDED) && state.outcome == Outcome.RUNNING) {
+            "advance requires a running payload"
         }
 
         val tick = state.ticksElapsed + 1
-        val flight = state.flightTicks + 1
+        val suspended = before.phase == RopePayloadPhase.SUSPENDED
+        val flight = state.flightTicks + if (suspended) 0 else 1
         val changes = ArrayList<RopeReleaseChange>()
 
         var vx = clampSpeed(before.vx, world.maxSpeed)
@@ -45,7 +50,23 @@ internal object RopePhysics {
         var x = before.x
         var y = before.y
 
-        val dx = tickDelta(vx)
+        val anchors = world.anchors.associateBy { it.id }
+        val joints = state.joints.map { joint ->
+            val anchor = anchors.getValue(joint.anchorId)
+            if (joint.length != null) joint else joint.copy(
+                length = DistanceConstraints.distance(before.x, before.y, anchor.x, anchor.y),
+            )
+        }
+        val constraints = joints.filterNot { it.cut }.map { joint ->
+            val anchor = anchors.getValue(joint.anchorId)
+            DistanceConstraint(anchor.x, anchor.y, requireNotNull(joint.length))
+        }
+        val resolved = DistanceConstraints.resolve(
+            MovingPoint(x + tickDelta(vx), y + tickDelta(vy), vx, vy), constraints,
+        )
+        vx = resolved.vx
+        vy = resolved.vy
+        val dx = resolved.x - x
         if (dx != 0L) {
             val sweep = sweepX(x, dx, y, world)
             x = sweep.position
@@ -55,7 +76,7 @@ internal object RopePhysics {
                 changes += RopeReleaseChange.BarrierContact(barrier.id, RopeContactAxis.HORIZONTAL, tick)
             }
         }
-        val dy = tickDelta(vy)
+        val dy = resolved.y - y
         if (dy != 0L) {
             val sweep = sweepY(y, dy, x, world)
             y = sweep.position
@@ -71,6 +92,7 @@ internal object RopePhysics {
             val payload = before.copy(x = x, y = y, vx = vx, vy = vy, phase = RopePayloadPhase.CAPTURED)
             val next = state.copy(
                 payload = payload,
+                joints = joints,
                 ticksElapsed = tick,
                 flightTicks = flight,
                 restTicks = 0,
@@ -88,6 +110,7 @@ internal object RopePhysics {
             val payload = before.copy(x = x, y = y, vx = vx, vy = vy, phase = RopePayloadPhase.GONE)
             val next = state.copy(
                 payload = payload,
+                joints = joints,
                 ticksElapsed = tick,
                 flightTicks = flight,
                 restTicks = 0,
@@ -102,7 +125,7 @@ internal object RopePhysics {
 
         val resting = x == before.x && y == before.y && vx == 0L && vy == 0L
         val restTicks = if (resting) state.restTicks + 1 else 0
-        if (resting && restTicks >= world.restTickLimit) {
+        if (!suspended && resting && restTicks >= world.restTickLimit) {
             val payload = before.copy(x = x, y = y, vx = vx, vy = vy)
             val next = state.copy(
                 payload = payload,
@@ -117,7 +140,7 @@ internal object RopePhysics {
                 changes + RopeReleaseChange.PayloadLost(RopeLossReason.RESTING, tick, flight),
             )
         }
-        if (flight >= world.maxFlightTicks) {
+        if (!suspended && flight >= world.maxFlightTicks) {
             val payload = before.copy(x = x, y = y, vx = vx, vy = vy)
             val next = state.copy(
                 payload = payload,
@@ -135,7 +158,7 @@ internal object RopePhysics {
 
         val payload = before.copy(x = x, y = y, vx = vx, vy = vy)
         return RopeAdvance(
-            state.copy(payload = payload, ticksElapsed = tick, flightTicks = flight, restTicks = restTicks),
+            state.copy(payload = payload, joints = joints, ticksElapsed = tick, flightTicks = flight, restTicks = restTicks),
             changes,
         )
     }

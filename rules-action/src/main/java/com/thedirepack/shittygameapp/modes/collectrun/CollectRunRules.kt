@@ -16,8 +16,8 @@ import kotlin.math.sqrt
  * 6-pickup collector absorbs at 1.35. Distance comparisons use squared distances so the 1.0
  * boundary is exact.
  *
- * The outcome of a finite collection level is decided solely by absorption: every pickup collected
- * wins; otherwise the level stays RUNNING. No loss condition exists in v1.
+ * Collect-all levels win when every pickup is collected. Timed score levels win on reaching the
+ * target and otherwise lose at the deadline. A simultaneous win takes precedence.
  */
 internal object CollectRunRules {
 
@@ -136,6 +136,12 @@ internal object CollectRunRules {
         return remaining to collectedEvents
     }
 
-    fun evaluate(state: CollectRunState): Outcome =
-        if (state.pickups.all { it.collected }) Outcome.WON else Outcome.RUNNING
+    fun evaluate(state: CollectRunState): Outcome = when (val objective = state.objective) {
+        CollectRunObjective.CollectAll -> if (state.pickups.all { it.collected }) Outcome.WON else Outcome.RUNNING
+        is CollectRunObjective.TimedScore -> when {
+            state.score >= objective.target -> Outcome.WON
+            state.tick >= objective.timeLimitTicks -> Outcome.LOST
+            else -> Outcome.RUNNING
+        }
+    }
 }
