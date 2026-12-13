@@ -22,7 +22,7 @@ import kotlin.math.sqrt
 internal object CollectRunRules {
 
     /** Fixed body collision radius used against walls and the board boundary. Not affected by growth. */
-    const val PLAYER_BODY_RADIUS: Double = 0.35
+    const val PLAYER_BODY_RADIUS: Double = CollectRunState.PLAYER_BODY_RADIUS
 
     fun collectedCount(state: CollectRunState): Int = state.pickups.count { it.collected }
 

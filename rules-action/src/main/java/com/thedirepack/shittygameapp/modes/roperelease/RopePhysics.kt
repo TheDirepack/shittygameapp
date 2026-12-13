@@ -1,9 +1,9 @@
 package com.thedirepack.shittygameapp.modes.roperelease
 
-import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.core.DistanceConstraint
 import com.thedirepack.shittygameapp.core.DistanceConstraints
 import com.thedirepack.shittygameapp.core.MovingPoint
+import com.thedirepack.shittygameapp.core.Outcome
 
 /** One physics advance: the next state plus the change records observed during the tick. */
 internal data class RopeAdvance(
@@ -16,21 +16,19 @@ internal data class RopeAdvance(
  *
  * Per tick, in stable order:
  *  1. gravity is applied to the vertical velocity and both components are clamped
- *     to the world speed cap (the per-tick movement therefore never exceeds
- *     `maxSpeed / TICK_DENOMINATOR`, so axis sweeps cannot tunnel through barriers
- *     of at least that thickness),
+ *     to the world speed cap,
  *  2. remaining tethers project the proposed position and outward velocity,
- *  3. the horizontal sweep clamps against the nearest binding barrier face and
- *     zeroes the horizontal velocity, recording one HORIZONTAL contact,
- *  4. the vertical sweep does the same, recording one VERTICAL contact,
- *  5. capture is checked first so win takes precedence over any loss in the same
- *     tick, then out-of-bounds, then rest (motionless for `restTickLimit` ticks),
- *     then the flight budget.
- *
- * Tethers use bounded ordered projection. Barrier faces are inclusive rectangles
- * expanded by the payload radius. A barrier may limit the projected movement.
+ *  3. horizontal and vertical barrier sweeps clamp movement and zero blocked velocity,
+ *  4. when active tethers and a barrier conflict in the same tick, bounded re-projection
+ *     passes resolve tether stretch against barriers, falling back to `(before.x, before.y)`
+ *     with zero velocity if still wedged past tolerance,
+ *  5. uncollected collectibles in reach are absorbed once in stable list order,
+ *  6. capture is checked first (win takes precedence), then out-of-bounds, rest, and flight budget.
  */
 internal object RopePhysics {
+
+    private const val TETHER_REPROJECTION_PASSES = 2
+    private const val TETHER_TOLERANCE_MICROS = 2.0
 
     fun advance(state: RopeReleaseState): RopeAdvance {
         val world = state.world
@@ -43,6 +41,7 @@ internal object RopePhysics {
         val suspended = before.phase == RopePayloadPhase.SUSPENDED
         val flight = state.flightTicks + if (suspended) 0 else 1
         val changes = ArrayList<RopeReleaseChange>()
+        val recordedContacts = HashSet<Pair<String, RopeContactAxis>>()
 
         var vx = clampSpeed(before.vx, world.maxSpeed)
         var vy = clampSpeed(before.vy + tickDelta(world.gravityPerSecond), world.maxSpeed)
@@ -66,24 +65,64 @@ internal object RopePhysics {
         )
         vx = resolved.vx
         vy = resolved.vy
-        val dx = resolved.x - x
-        if (dx != 0L) {
-            val sweep = sweepX(x, dx, y, world)
-            x = sweep.position
-            val barrier = sweep.barrier
-            if (barrier != null) {
-                vx = 0L
-                changes += RopeReleaseChange.BarrierContact(barrier.id, RopeContactAxis.HORIZONTAL, tick)
+
+        fun applySweeps(targetX: Long, targetY: Long) {
+            val dx = targetX - x
+            if (dx != 0L) {
+                val sweep = sweepX(x, dx, y, world)
+                x = sweep.position
+                val barrier = sweep.barrier
+                if (barrier != null) {
+                    vx = 0L
+                    if (recordedContacts.add(barrier.id to RopeContactAxis.HORIZONTAL)) {
+                        changes += RopeReleaseChange.BarrierContact(barrier.id, RopeContactAxis.HORIZONTAL, tick)
+                    }
+                }
+            }
+            val dy = targetY - y
+            if (dy != 0L) {
+                val sweep = sweepY(y, dy, x, world)
+                y = sweep.position
+                val barrier = sweep.barrier
+                if (barrier != null) {
+                    vy = 0L
+                    if (recordedContacts.add(barrier.id to RopeContactAxis.VERTICAL)) {
+                        changes += RopeReleaseChange.BarrierContact(barrier.id, RopeContactAxis.VERTICAL, tick)
+                    }
+                }
             }
         }
-        val dy = resolved.y - y
-        if (dy != 0L) {
-            val sweep = sweepY(y, dy, x, world)
-            y = sweep.position
-            val barrier = sweep.barrier
-            if (barrier != null) {
+
+        applySweeps(resolved.x, resolved.y)
+
+        if (constraints.isNotEmpty() && (x != resolved.x || y != resolved.y)) {
+            repeat(TETHER_REPROJECTION_PASSES) {
+                val reprojected = DistanceConstraints.resolve(MovingPoint(x, y, vx, vy), constraints)
+                vx = reprojected.vx
+                vy = reprojected.vy
+                applySweeps(reprojected.x, reprojected.y)
+            }
+            if (tetherViolated(x, y, constraints)) {
+                x = before.x
+                y = before.y
+                vx = 0L
                 vy = 0L
-                changes += RopeReleaseChange.BarrierContact(barrier.id, RopeContactAxis.VERTICAL, tick)
+            }
+        }
+
+        var collectedIds = state.collectedIds
+        for (collectible in world.collectibles) {
+            if (collectible.id in collectedIds) continue
+            val dxC = x.toDouble() - collectible.x.toDouble()
+            val dyC = y.toDouble() - collectible.y.toDouble()
+            val reach = world.payloadRadius.toDouble() + collectible.radius.toDouble()
+            if (dxC * dxC + dyC * dyC <= reach * reach) {
+                collectedIds = collectedIds + collectible.id
+                changes += RopeReleaseChange.CollectibleCollected(
+                    collectibleId = collectible.id,
+                    tick = tick,
+                    collectedCount = collectedIds.size,
+                )
             }
         }
 
@@ -98,6 +137,7 @@ internal object RopePhysics {
                 restTicks = 0,
                 outcome = Outcome.WON,
                 terminalReason = null,
+                collectedIds = collectedIds,
             )
             return RopeAdvance(
                 next,
@@ -116,6 +156,7 @@ internal object RopePhysics {
                 restTicks = 0,
                 outcome = Outcome.LOST,
                 terminalReason = RopeLossReason.OUT_OF_BOUNDS,
+                collectedIds = collectedIds,
             )
             return RopeAdvance(
                 next,
@@ -129,11 +170,13 @@ internal object RopePhysics {
             val payload = before.copy(x = x, y = y, vx = vx, vy = vy)
             val next = state.copy(
                 payload = payload,
+                joints = joints,
                 ticksElapsed = tick,
                 flightTicks = flight,
                 restTicks = restTicks,
                 outcome = Outcome.LOST,
                 terminalReason = RopeLossReason.RESTING,
+                collectedIds = collectedIds,
             )
             return RopeAdvance(
                 next,
@@ -144,11 +187,13 @@ internal object RopePhysics {
             val payload = before.copy(x = x, y = y, vx = vx, vy = vy)
             val next = state.copy(
                 payload = payload,
+                joints = joints,
                 ticksElapsed = tick,
                 flightTicks = flight,
                 restTicks = restTicks,
                 outcome = Outcome.LOST,
                 terminalReason = RopeLossReason.FLIGHT_LIMIT,
+                collectedIds = collectedIds,
             )
             return RopeAdvance(
                 next,
@@ -158,7 +203,14 @@ internal object RopePhysics {
 
         val payload = before.copy(x = x, y = y, vx = vx, vy = vy)
         return RopeAdvance(
-            state.copy(payload = payload, joints = joints, ticksElapsed = tick, flightTicks = flight, restTicks = restTicks),
+            state.copy(
+                payload = payload,
+                joints = joints,
+                ticksElapsed = tick,
+                flightTicks = flight,
+                restTicks = restTicks,
+                collectedIds = collectedIds,
+            ),
             changes,
         )
     }
@@ -182,6 +234,12 @@ internal object RopePhysics {
         }
         return current
     }
+
+    private fun tetherViolated(x: Long, y: Long, constraints: List<DistanceConstraint>): Boolean =
+        constraints.any { c ->
+            val distance = StrictMath.hypot(x.toDouble() - c.x.toDouble(), y.toDouble() - c.y.toDouble())
+            distance > c.maxDistance.toDouble() + TETHER_TOLERANCE_MICROS
+        }
 
     private data class RopeSweep(val position: Long, val barrier: RopeBarrier?)
 

@@ -97,15 +97,15 @@ Entry points: `RopeReleaseMode`, `RopeReleaseGenerator`.
 
 Use a minimal fixed-step point-payload physics model: anchors/joints suspend the payload until the player cuts a selected joint; then gravity and simple barrier collision determine movement toward a receiver. No engine or full rigid-body system. Use deterministic numeric types, bounded steps, explicit tolerance, and authored topology templates with seeded bounded variation. Test multi-support cuts, obstacle collision, loss after leaving bounds, and restore mid-flight.
 
-After a partial cut, uncut tethers constrain the payload using the shared `DistanceConstraints` projection. Cutting the last tether preserves current velocity. Initial uncut suspensions remain stationary. Constraint projection uses bounded iterations, so complex simultaneous barrier and multiple-tether contacts need further validation.
+After a partial cut, uncut tethers constrain the payload using the shared `DistanceConstraints` projection, with bounded re-projection if a barrier and active tether conflict in the same tick. Cutting the last tether preserves current velocity. Initial uncut suspensions remain stationary. Worlds may declare optional `RopeCollectible` items collected once on contact, and `RopeSwipe` deterministically maps a `LineSegment` swipe onto crossed uncut joints in traversal order. Authored templates include a pendulum swing-and-release layout with an interleaved cut-swing-cut witness.
 
 ### `modes.collectrun` — `collect_run`
 
-Entry points: `CollectRunMode`, `CollectRunGenerator`.
+Entry points: `CollectRunMode`, `CollectRunGenerator`, `CollectRunTimedGenerator`.
 
 Local fixed-step 2D collector with movement intent, obstacles, pickups, and explicit absorption/growth thresholds. Input changes intent; logical movement happens only in `step`, independent of frame rate. Win a finite collection objective or end a declared timed score mode. Generate reachable pickup distributions and test pause/no-op steps, threshold equality, impossible spawns, and restore.
 
-Cardinal intent remains supported. Vector intent uses `VectorMotion` with caller-provided collision policy and horizontal-then-vertical sliding. The default generator produces collect-all levels; a caller can supply a timed score objective and per-pickup points. Timed steps resolve collection and victory before the deadline loss.
+Cardinal intent remains supported. Vector intent uses `VectorMotion` with caller-provided collision policy and horizontal-then-vertical sliding. `CollectRunGenerator` produces collect-all levels; `CollectRunTimedGenerator` produces timed score levels with tiered point values and a witness-calibrated step deadline. Timed steps resolve collection and victory before the deadline loss.
 
 ### `modes.gatebattle` — `gate_battle`
 
@@ -115,7 +115,7 @@ Player selects arithmetic modifier gates and firing intents. Produced integer gr
 
 ### `modes.gatebattle` — `crowd_lanes`
 
-Entry points: `CrowdLaneMode`, `CrowdLaneGenerator`. This separate mode composes fixed lane gates, held firing at a logical-tick cadence, bounded groups, a barrier and target health using `CrowdLaneMechanic` and the existing gate arithmetic. Groups resolve in creation order, consume barrier capacity before dealing target damage, and victory takes precedence over ammunition exhaustion. The generator validates its witness through the controller. Mode state includes input, cooldown, groups and progress for restoration.
+Entry points: `CrowdLaneMode`, `CrowdLaneGenerator`. This separate mode composes fixed lane gates, held firing at a logical-tick cadence, bounded groups, a barrier and target health using `CrowdLaneMechanic` and the existing gate arithmetic. Groups resolve in creation order, consume barrier capacity before dealing target damage, and victory takes precedence over ammunition exhaustion. `CrowdLaneGenerator` scales across 2–3 lanes and 3–4 stages with winning and decoy gates, and validates its witness through the controller. Mode state includes input, cooldown, groups and progress for restoration.
 
 ### `modes.scenefix` — `scene_fix`
 

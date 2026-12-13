@@ -36,12 +36,18 @@ class TwinPillarTemplate : RopeTemplate {
         )
 
         val (anchors, joints) = buildSuspension(rng, jitterScale, dropX, units(8))
+        val collectibles = listOf(
+            RopeCollectible("star_1", dropX, units(44)),
+            RopeCollectible("star_2", dropX, units(76)),
+            RopeCollectible("star_3", dropX, units(112)),
+        )
         return RopeReleaseState(
             world = RopeWorld(
                 bounds = RopeLayout.BOUNDS,
                 barriers = barriers,
                 receiver = receiver,
                 anchors = anchors,
+                collectibles = collectibles,
             ),
             joints = joints,
             payload = RopePayload(dropX, units(18)),

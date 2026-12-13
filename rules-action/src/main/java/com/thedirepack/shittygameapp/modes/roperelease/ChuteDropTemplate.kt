@@ -48,12 +48,18 @@ class ChuteDropTemplate : RopeTemplate {
         )
 
         val (anchors, joints) = buildSuspension(rng, jitterScale, dropX, units(10))
+        val collectibles = listOf(
+            RopeCollectible("star_1", dropX, units(52)),
+            RopeCollectible("star_2", dropX, units(82)),
+            RopeCollectible("star_3", dropX, units(112)),
+        )
         return RopeReleaseState(
             world = RopeWorld(
                 bounds = RopeLayout.BOUNDS,
                 barriers = barriers,
                 receiver = receiver,
                 anchors = anchors,
+                collectibles = collectibles,
             ),
             joints = joints,
             payload = RopePayload(dropX, units(20)),

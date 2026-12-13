@@ -70,6 +70,7 @@ data class RopeWorld(
     val anchors: List<RopeAnchor> = emptyList(),
     val maxFlightTicks: Int = MAX_FLIGHT_TICKS,
     val restTickLimit: Int = REST_TICK_LIMIT,
+    val collectibles: List<RopeCollectible> = emptyList(),
 ) {
     init {
         require(gravityPerSecond > 0) { "gravity must be positive" }
@@ -95,5 +96,12 @@ data class RopeWorld(
         }
         require(ids.add(receiver.id)) { "duplicate obstacle id ${receiver.id}" }
         require(anchors.size == anchors.map { it.id }.toSet().size) { "duplicate anchor id" }
+        val collectibleIds = HashSet<String>()
+        for (collectible in collectibles) {
+            require(collectible.x in bounds.minX..bounds.maxX && collectible.y in bounds.minY..bounds.maxY) {
+                "collectible ${collectible.id} outside bounds"
+            }
+            require(collectibleIds.add(collectible.id)) { "duplicate collectible id ${collectible.id}" }
+        }
     }
 }

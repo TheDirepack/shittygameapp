@@ -15,6 +15,13 @@ sealed interface RopeReleaseChange {
         val tick: Int,
     ) : RopeReleaseChange
 
+    /** Payload touched an uncollected collectible; recorded at most once per id. */
+    data class CollectibleCollected(
+        val collectibleId: String,
+        val tick: Int,
+        val collectedCount: Int,
+    ) : RopeReleaseChange
+
     /** Payload center entered the receiver; the run is won. */
     data class PayloadCaptured(
         val receiverId: String,

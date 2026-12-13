@@ -18,12 +18,15 @@ data class RopeReleaseState(
     val ticksElapsed: Int = 0,
     override val outcome: Outcome = Outcome.RUNNING,
     val terminalReason: RopeLossReason? = null,
+    val collectedIds: Set<String> = emptySet(),
 ) : ModeState {
     init {
         require(joints.isNotEmpty()) { "at least one joint is required" }
         require(joints.size == joints.map { it.id }.toSet().size) { "duplicate joint id" }
         val anchorIds = world.anchors.map { it.id }.toSet()
         require(joints.all { it.anchorId in anchorIds }) { "joint references unknown anchor" }
+        val collectibleIds = world.collectibles.map { it.id }.toSet()
+        require(collectedIds.all { it in collectibleIds }) { "collectedIds references unknown collectible" }
         require(ticksElapsed >= 0 && flightTicks >= 0 && restTicks >= 0) {
             "tick counters must be non-negative"
         }

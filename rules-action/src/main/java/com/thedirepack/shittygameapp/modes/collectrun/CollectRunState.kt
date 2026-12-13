@@ -49,5 +49,6 @@ data class CollectRunState(
 
     companion object {
         const val MAX_DIMENSION = 64
+        const val PLAYER_BODY_RADIUS: Double = 0.35
     }
 }
