@@ -8,12 +8,12 @@ import com.thedirepack.shittygameapp.core.ModeLevelGenerator
 import com.thedirepack.shittygameapp.core.ModeSession
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.collectrun.CollectRunAction
+import com.thedirepack.shittygameapp.modes.collectrun.CollectRunArenaGenerator
 import com.thedirepack.shittygameapp.modes.collectrun.CollectRunChange
 import com.thedirepack.shittygameapp.modes.collectrun.CollectRunDirection
 import com.thedirepack.shittygameapp.modes.collectrun.CollectRunGenerator
 import com.thedirepack.shittygameapp.modes.collectrun.CollectRunMode
 import com.thedirepack.shittygameapp.modes.collectrun.CollectRunState
-import com.thedirepack.shittygameapp.modes.collectrun.CollectRunTimedGenerator
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +32,14 @@ data class CollectRunUiState(
     val totalPickups: Int get() = state.pickups.size
     val growthLevel: Int
         get() = 1 + state.growthThresholds.count { collectedCount >= it }
+    val nextThreshold: Int?
+        get() = state.growthThresholds.firstOrNull { collectedCount < it }
+    val growthProgress: Float
+        get() {
+            val prev = state.growthThresholds.lastOrNull { collectedCount >= it } ?: 0
+            val next = nextThreshold ?: return 1f
+            return ((collectedCount - prev).toFloat() / (next - prev).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+        }
     val absorbRadius: Double
         get() = state.baseAbsorbRadius + (growthLevel - 1) * state.radiusPerLevel + state.pickupRadius
     val bodyRadius: Double get() = CollectRunState.PLAYER_BODY_RADIUS
@@ -42,7 +50,7 @@ class CollectRunViewModel(application: Application) : AndroidViewModel(applicati
     private val factory = DefaultSessionFactory(BASE_SEED)
     private val mode = CollectRunMode()
     private val generators: List<ModeLevelGenerator<CollectRunState, CollectRunAction>> =
-        listOf(CollectRunGenerator(), CollectRunTimedGenerator())
+        listOf(CollectRunArenaGenerator(), CollectRunGenerator())
     private val generatorById = generators.associateBy { it.id }
 
     private var session: ModeSession<CollectRunState, CollectRunAction, CollectRunChange> =
@@ -57,7 +65,12 @@ class CollectRunViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             var ticksSinceSave = 0
             while (isActive) {
-                delay(STEP_INTERVAL_MS)
+                val intervalMs = if (session.level.generatorId == CollectRunArenaGenerator.GENERATOR_ID) {
+                    ARENA_STEP_MS
+                } else {
+                    CLASSIC_STEP_MS
+                }
+                delay(intervalMs)
                 if (!inBackground && session.controller.state.outcome == Outcome.RUNNING) {
                     session.controller.step()
                     publish()
@@ -77,8 +90,9 @@ class CollectRunViewModel(application: Application) : AndroidViewModel(applicati
         val action = if (!mag.isFinite() || mag < DRAG_DEADZONE) {
             CollectRunAction.SetVectorIntent(0.0, 0.0)
         } else {
-            var nx = dx / mag
-            var ny = dy / mag
+            val strength = (mag / MAX_JOYSTICK_DRAG).coerceIn(0.15, 1.0)
+            var nx = (dx / mag) * strength
+            var ny = (dy / mag) * strength
             val lenSq = nx * nx + ny * ny
             if (lenSq > 1.0) {
                 val scale = 0.999999 / StrictMath.sqrt(lenSq)
@@ -150,8 +164,8 @@ class CollectRunViewModel(application: Application) : AndroidViewModel(applicati
         )
 
     private fun strategyLabel(id: String): String = when (id) {
-        CollectRunGenerator.GAME_ID -> "Collect All"
-        CollectRunTimedGenerator.GENERATOR_ID -> "Timed Score"
+        CollectRunArenaGenerator.GENERATOR_ID -> "Hole Arena"
+        CollectRunGenerator.GAME_ID -> "Classic Grid"
         else -> id
     }
 
@@ -165,9 +179,11 @@ class CollectRunViewModel(application: Application) : AndroidViewModel(applicati
 
     private companion object {
         const val BASE_SEED = 0x51EED5L
-        const val DEFAULT_STRATEGY_ID = CollectRunGenerator.GAME_ID
-        const val STEP_INTERVAL_MS = 220L
-        const val SAVE_EVERY_TICKS = 4
-        const val DRAG_DEADZONE = 1e-3
+        const val DEFAULT_STRATEGY_ID = CollectRunArenaGenerator.GENERATOR_ID
+        const val ARENA_STEP_MS = 16L
+        const val CLASSIC_STEP_MS = 180L
+        const val SAVE_EVERY_TICKS = 15
+        const val DRAG_DEADZONE = 4.0
+        const val MAX_JOYSTICK_DRAG = 110.0
     }
 }

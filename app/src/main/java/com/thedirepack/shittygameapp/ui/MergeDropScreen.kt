@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -68,9 +66,9 @@ fun MergeDropScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -79,11 +77,12 @@ fun MergeDropScreen(
             ) {
                 Text(
                     text = stringResource(R.string.merge_score, state.score),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = stringResource(R.string.merge_best_tile, uiState.maxTile),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -94,10 +93,10 @@ fun MergeDropScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 320.dp)
+                        .widthIn(max = 360.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFBBADA0))
                         .pointerInput(uiState.levelIndex) {
                             detectDragGestures(
                                 onDragStart = {
@@ -110,7 +109,7 @@ fun MergeDropScreen(
                                     dragDy += dragAmount.y
                                 },
                                 onDragEnd = {
-                                    if (maxOf(abs(dragDx), abs(dragDy)) > 32f) {
+                                    if (maxOf(abs(dragDx), abs(dragDy)) > 28f) {
                                         val dir = if (abs(dragDx) >= abs(dragDy)) {
                                             if (dragDx > 0f) DropDirection.RIGHT else DropDirection.LEFT
                                         } else {
@@ -121,13 +120,13 @@ fun MergeDropScreen(
                                 },
                             )
                         }
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     for (row in 0 until state.board.height) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             for (col in 0 until state.board.width) {
                                 val tile = tileByPos[GridPosition(row, col)]
@@ -143,9 +142,9 @@ fun MergeDropScreen(
                                     if (value != null) {
                                         Text(
                                             text = value.toString(),
-                                            style = MaterialTheme.typography.titleMedium,
+                                            style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (value <= 4) Color(0xFF1C1B1F) else Color.White,
+                                            color = if (value <= 4) Color(0xFF776E65) else Color.White,
                                         )
                                     }
                                 }
@@ -155,46 +154,7 @@ fun MergeDropScreen(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.merge_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                OutlinedButton(
-                    onClick = { viewModel.slide(DropDirection.UP) },
-                    enabled = state.outcome == Outcome.RUNNING,
-                ) {
-                    Text(stringResource(R.string.dir_up))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { viewModel.slide(DropDirection.LEFT) },
-                        enabled = state.outcome == Outcome.RUNNING,
-                    ) {
-                        Text(stringResource(R.string.dir_left))
-                    }
-                    OutlinedButton(
-                        onClick = { viewModel.slide(DropDirection.DOWN) },
-                        enabled = state.outcome == Outcome.RUNNING,
-                    ) {
-                        Text(stringResource(R.string.dir_down))
-                    }
-                    OutlinedButton(
-                        onClick = { viewModel.slide(DropDirection.RIGHT) },
-                        enabled = state.outcome == Outcome.RUNNING,
-                    ) {
-                        Text(stringResource(R.string.dir_right))
-                    }
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = viewModel::undo,
                     enabled = state.undo != null && state.outcome == Outcome.RUNNING,
@@ -217,7 +177,7 @@ fun MergeDropScreen(
 }
 
 private fun tileColor(value: Int?): Color = when (value) {
-    null -> Color(0xFFDDE4E6)
+    null -> Color(0xFFCDC1B4)
     2 -> Color(0xFFEEE4DA)
     4 -> Color(0xFFEDE0C8)
     8 -> Color(0xFFF2B179)

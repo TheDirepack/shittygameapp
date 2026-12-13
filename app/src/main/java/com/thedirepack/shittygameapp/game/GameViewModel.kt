@@ -49,7 +49,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 delay(AUTO_STEP_INTERVAL_MS)
                 val state = _uiState.value
                 if (!inBackground &&
-                    state.autoStep &&
                     state.outcome == Outcome.RUNNING &&
                     state.activeJobs.isNotEmpty()
                 ) {
@@ -59,24 +58,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun dispatchFrontSource() {
-        val front = game.state.queuedSources.firstOrNull() ?: return
-        val result = game.dispatch(front.id)
+    fun dispatchSource(sourceId: String) {
+        val result = game.dispatch(sourceId)
         if (result.accepted) {
             publish()
             saveSnapshot()
         }
     }
 
-    fun step() {
-        if (game.state.outcome != Outcome.RUNNING) return
-        game.step()
-        publish()
-        saveSnapshot()
+    fun dispatchFrontSource() {
+        val front = game.state.queuedSources.firstOrNull() ?: return
+        dispatchSource(front.id)
     }
 
-    fun toggleAutoStep() {
-        _uiState.value = _uiState.value.copy(autoStep = !_uiState.value.autoStep)
+    fun step() {
+        if (game.state.outcome != Outcome.RUNNING) return
+        val result = game.step()
+        if (result.removals.isNotEmpty() || result.state.outcome != _uiState.value.outcome) {
+            publish()
+            saveSnapshot()
+        }
     }
 
     fun restartLevel() {
@@ -103,14 +104,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val started = startFresh(strategyId, levelIndex)
         game = started.first
         currentSpec = started.second
-        _uiState.value = buildUiState(autoStep = _uiState.value.autoStep)
+        _uiState.value = buildUiState()
         saveSnapshot()
     }
 
     private fun startFresh(strategyId: String, levelIndex: Int): Pair<AntArtGame, LevelSpec> {
         val generator = strategyById.getValue(strategyId)
         val seed = LevelSeeds.forLevel(BASE_SEED, levelIndex)
-        val spec = generator.generate(seed, GenerationConfig(levelIndex = levelIndex))
+        val spec = generator.generate(seed, configFor(levelIndex))
         return AntArtGame(spec) to spec
     }
 
@@ -118,13 +119,27 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val snapshot = store.load() ?: return null
         val generator = strategyById[snapshot.generatorId] ?: return null
         if (generator.version != snapshot.generatorVersion) return null
+        // Upgrade legacy single-lane saves cleanly into a fresh multi-column grid.
+        if (snapshot.state.queuedSources.size > 1 && snapshot.state.queuedSources.all { it.lane == 0 }) {
+            return null
+        }
         return runCatching {
-            val spec = generator.generate(snapshot.seed, GenerationConfig(levelIndex = snapshot.levelIndex))
+            val spec = generator.generate(snapshot.seed, configFor(snapshot.levelIndex))
             AntArtGame(spec, snapshot.state) to spec
         }.getOrNull()
     }
 
-    private fun buildUiState(autoStep: Boolean = true): GameUiState =
+    private fun configFor(levelIndex: Int): GenerationConfig = GenerationConfig(
+        levelIndex = levelIndex,
+        width = 9,
+        height = 9,
+        colorCount = 4,
+        maxQuota = 5,
+        activeSlots = 5,
+        sourceLanes = SOURCE_LANES,
+    )
+
+    private fun buildUiState(): GameUiState =
         GameUiState(
             generatorId = currentSpec.generatorId,
             levelIndex = currentSpec.levelIndex,
@@ -133,12 +148,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             activeJobs = game.state.activeJobs,
             maxActiveSlots = game.state.maxActiveSlots,
             outcome = game.state.outcome,
-            autoStep = autoStep,
+            autoStep = true,
             strategies = strategies.map { StrategyOption(it.id, strategyLabel(it.id)) },
         )
 
     private fun publish() {
-        _uiState.value = buildUiState(autoStep = _uiState.value.autoStep)
+        _uiState.value = buildUiState()
     }
 
     private fun saveSnapshot() {
@@ -161,9 +176,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
-        // Fixed base seed for the endless level sequence; per-level seeds derive from it.
         const val BASE_SEED = 0x51EED5L
         const val DEFAULT_STRATEGY_ID = "symmetric"
-        const val AUTO_STEP_INTERVAL_MS = 350L
+        const val AUTO_STEP_INTERVAL_MS = 180L
+        const val SOURCE_LANES = 4
     }
 }

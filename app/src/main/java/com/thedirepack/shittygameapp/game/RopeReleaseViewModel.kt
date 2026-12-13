@@ -89,6 +89,42 @@ class RopeReleaseViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun cutNearestRope(worldX: Double, worldY: Double, maxDistance: Double) {
+        val current = session.controller.state
+        if (current.outcome != Outcome.RUNNING) return
+        val anchors = current.world.anchors.associateBy { it.id }
+        val px = current.payload.x.toDouble()
+        val py = current.payload.y.toDouble()
+        var bestId: String? = null
+        var bestDist = maxDistance
+        for (joint in current.joints) {
+            if (joint.cut) continue
+            val anchor = anchors[joint.anchorId] ?: continue
+            val dist = pointToSegmentDistance(worldX, worldY, anchor.x.toDouble(), anchor.y.toDouble(), px, py)
+            if (dist < bestDist) {
+                bestDist = dist
+                bestId = joint.id
+            }
+        }
+        if (bestId != null) cutJoint(bestId)
+    }
+
+    private fun pointToSegmentDistance(
+        px: Double,
+        py: Double,
+        ax: Double,
+        ay: Double,
+        bx: Double,
+        by: Double,
+    ): Double {
+        val abx = bx - ax
+        val aby = by - ay
+        val lenSq = abx * abx + aby * aby
+        if (lenSq <= 1e-6) return StrictMath.hypot(px - ax, py - ay)
+        val t = (((px - ax) * abx + (py - ay) * aby) / lenSq).coerceIn(0.0, 1.0)
+        return StrictMath.hypot(px - (ax + t * abx), py - (ay + t * aby))
+    }
+
     fun restartLevel() {
         startLevel(session.level.levelIndex)
     }
@@ -115,7 +151,7 @@ class RopeReleaseViewModel(application: Application) : AndroidViewModel(applicat
                 return factory.create(binding, snapshot.levelIndex, restoredSnapshot = snapshot)
             }
         }
-        return factory.create(binding, 0)
+        return factory.create(binding, INITIAL_LEVEL_INDEX)
     }
 
     private fun buildUiState(): RopeReleaseUiState =
@@ -134,6 +170,7 @@ class RopeReleaseViewModel(application: Application) : AndroidViewModel(applicat
 
     private companion object {
         const val BASE_SEED = 0x51EED5L
+        const val INITIAL_LEVEL_INDEX = 3 // Start directly on a pendulum swing puzzle.
         const val STEP_INTERVAL_MS = 16L
         const val SAVE_EVERY_TICKS = 6
     }

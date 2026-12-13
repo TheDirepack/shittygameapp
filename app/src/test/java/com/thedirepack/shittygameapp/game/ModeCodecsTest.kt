@@ -136,6 +136,12 @@ class ModeCodecsTest {
         repeat(4) {
             assertEquals(session.controller.step().state, restored.controller.step().state)
         }
+
+        // Also verify 60fps CrowdArenaCodec round-trip.
+        var arena = com.thedirepack.shittygameapp.modes.gatebattle.CrowdArenaGenerator.generate(7L, 0)
+        arena = com.thedirepack.shittygameapp.modes.gatebattle.CrowdArenaMechanic.setFiring(arena, true)
+        repeat(15) { arena = com.thedirepack.shittygameapp.modes.gatebattle.CrowdArenaMechanic.step(arena) }
+        assertEquals(arena, CrowdArenaCodec.decode(CrowdArenaCodec.encode(arena)))
     }
 
     @Test

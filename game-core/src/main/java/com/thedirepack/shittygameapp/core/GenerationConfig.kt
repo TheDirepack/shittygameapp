@@ -7,6 +7,7 @@ data class GenerationConfig(
     val colorCount: Int = 3,
     val maxQuota: Int = 4,
     val activeSlots: Int = 5,
+    val sourceLanes: Int = 1,
 ) {
     init {
         require(levelIndex >= 0)
@@ -14,5 +15,6 @@ data class GenerationConfig(
         require(colorCount in 2..6)
         require(maxQuota in 1..8)
         require(activeSlots in 1..8)
+        require(sourceLanes in 1..6)
     }
 }

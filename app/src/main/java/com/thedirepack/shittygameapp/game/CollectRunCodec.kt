@@ -28,7 +28,8 @@ object CollectRunCodec : ModeStateCodec<CollectRunState> {
                     .put("x", p.x)
                     .put("y", p.y)
                     .put("collected", p.collected)
-                    .put("points", p.points),
+                    .put("points", p.points)
+                    .put("requiredLevel", p.requiredLevel),
             )
         }
 
@@ -89,6 +90,7 @@ object CollectRunCodec : ModeStateCodec<CollectRunState> {
                 y = p.getDouble("y"),
                 collected = p.getBoolean("collected"),
                 points = p.getInt("points"),
+                requiredLevel = p.optInt("requiredLevel", 1),
             )
         }
 

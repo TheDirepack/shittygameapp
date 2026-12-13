@@ -31,7 +31,8 @@ object GameSnapshotCodec {
                 JSONObject()
                     .put("id", source.id)
                     .put("color", source.color.value)
-                    .put("quota", source.quota),
+                    .put("quota", source.quota)
+                    .put("lane", source.lane),
             )
         }
 
@@ -85,6 +86,7 @@ object GameSnapshotCodec {
                 id = item.getString("id"),
                 color = ColorId(item.getInt("color")),
                 quota = item.getInt("quota"),
+                lane = item.optInt("lane", 0),
             )
         }
 

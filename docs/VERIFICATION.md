@@ -2,11 +2,11 @@
 
 ## Result
 
-- **1138 tests completed, 0 failures, 0 errors, 0 skipped.**
+- **1143 tests completed, 0 failures, 0 errors, 0 skipped.**
 - `:app:lintDebug` completed successfully.
 - `:app:assembleDebug` completed successfully and produced `app/build/outputs/apk/debug/app-debug.apk`.
 
-The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 37, level-generation 39, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 297, rules-flow 132, rules-action 271, session 41, verification 64, app 6.
+The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 38, level-generation 39, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 297, rules-flow 132, rules-action 275, session 41, verification 64, app 6.
 
 ## Command
 
@@ -20,13 +20,13 @@ On this machine, the build used JDK 21.0.13.1 at `/home/max/.local/share/jdks/jd
 
 ## Coverage
 
-- Core ant-art rules, exposure, slot lifecycle, atomic rejection, restore, and `SegmentIntersections` swipe-crossing geometry (`game-core`)
-- Symmetric and falling-art generators, deterministic seeds, and witness replay (`level-generation`)
+- Core ant-art rules, multi-lane source dispatch, exposure, slot lifecycle, atomic rejection, restore, and `SegmentIntersections` swipe-crossing geometry (`game-core`)
+- Symmetric and falling-art generators, lane-striped source queues, deterministic seeds, and witness replay (`level-generation`)
 - Media quantization and bounded wave-function collapse (`media`, `wfc`)
 - Grid occupancy, directional drop, merge resolution, container transfer, active slots, and synchronous transport (`mechanics-*`)
-- Board, flow, and action game controllers and their generators (`rules-*`), including `rope_release` simultaneous tether+barrier re-projection, collectibles, `RopeSwipe`, and `PendulumSwingTemplate` interleaved swing witnesses; `collect_run` vector sliding and `CollectRunTimedGenerator`; and multi-lane/multi-stage `CrowdLaneGenerator`
+- Board, flow, and action game controllers and their generators (`rules-*`), including `rope_release` simultaneous tether+barrier re-projection, collectibles, `RopeSwipe`, and `PendulumSwingTemplate` interleaved swing witnesses; `collect_run` vector sliding, size-gated `CollectRunPickup.requiredLevel`, `CollectRunTimedGenerator`, and 60fps `CollectRunArenaGenerator`; and `CrowdLaneGenerator` plus 60fps continuous 2D `CrowdArenaMechanic` / `CrowdArenaGenerator`
 - Registry/session creation, snapshot restore, finite witness replay, and idempotent progress (`session`, `verification`)
-- App JSON snapshot codecs and envelope round-trips across all 6 exposed vertical slices (`app`)
+- App JSON snapshot codecs (including multi-lane `ant_art`, size-gated `collect_run`, and `CrowdArenaCodec`) and envelope round-trips across all 6 exposed vertical slices (`app`)
 
 The standard registry contains 19 working modes: `ant_art`, `stack_sort`, `arrow_escape`, `block_exit`, `shape_board`, `tray_triples`, `connect_pairs`, `region_logic`, `merge_drop`, `parking_loop`, `pixel_blaster`, `cargo_sort`, `sand_pits`, `rope_release`, `collect_run`, `gate_battle`, `crowd_lanes`, `scene_fix`, and `node_capture`. `collect_run` also exposes the `CollectRunTimedGenerator` (`collect_run_timed`) strategy inside the app's strategy selector.
 
@@ -34,13 +34,13 @@ The standard registry contains 19 working modes: `ant_art`, `stack_sort`, `arrow
 
 `app/build/outputs/apk/debug/app-debug.apk` was installed and exercised live on the local Android emulator (`ConstructionCalc_API_36`, `emulator-5554`, Android 16.0, x86_64, 1080x2340) through `device_open`, `agent-device`, and `device_screenshot`:
 
-- **Mode Selector**: lists the 6 finished playable slices (`Ant Art`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Stack Sort`, `Merge Drop`) with no placeholders.
-- **Ant Art**: front source dispatch reduced pixels left from 51 to 47 and queue count from 14 to 13; switching to `Falling` generated a 58-pixel, 15-source board.
-- **Rope Release**: cutting `j1` entered `Swinging`; cutting `j2` and `j3` entered `Falling`, collected `Stars: 3/3`, reached `Captured!`, and displayed `Cleared!` / `Next level`.
-- **Collect Run**: verified `Collect All` directional controls, switching to `Timed Score`, timeout handling (`Time ran out`), and post-restart steering (`Down`) with live score and countdown progression (`Score: 1/7`, `Time: 24t`).
-- **Crowd Lanes**: aiming `Lane 2` and toggling fire routed groups through `×3` and `+2` gates, breached the barrier (`Barrier: OPEN`), reduced `Target HP` from `11/11` to `0/11`, and displayed `Cleared!` / `Next level`.
-- **Stack Sort**: selecting Stack 1 and transferring to empty Stack 3 updated counts (`Stack 1: 3 -> 2`, `Stack 3: 0 -> 1`), and `Undo` reverted the move cleanly.
-- **Merge Drop & process recreation**: slid `Left` and `Down` (enabling `Undo`), then ran `adb -s emulator-5554 shell am force-stop com.thedirepack.shittygameapp` and relaunched via `agent-device open com.thedirepack.shittygameapp`. The app restored directly into `Merge Drop Lv 1` with `Max tile: 4`, all 4 tiles (`2, 4, 2, 2`), and `Undo` enabled, and `ModeTopBar` (`← Modes`, title/level, `Restart`) cleared the status bar with no overlap.
+- **Mode Selector**: renders a 2-column visual grid with custom Compose `Canvas` artwork previews for all 6 playable games (`Ant Art`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Stack Sort`, `Merge Drop`), whole-card navigation, and no placeholders.
+- **Ant Art**: renders the 9×9 pixel art board, 5 active conveyor slots, and a 4-column source crate grid where the front crate of any lane is tappable; tapping Lane 4 dispatched out of order and auto-stepped clearing in real time with no `Step` or `Auto` debug buttons.
+- **Rope Release**: opens directly onto the 2-rope pendulum swing level on a full-bleed cardboard-toned `Canvas` with blue anchor pins, curved ropes, striped candy payload, 3 golden 5-point stars, wood shelf, and green character receiver; swipe-to-cut (and tap-on-rope fallback) replaces the old cut button bar.
+- **Collect Run**: renders a full-bleed 60fps city-block arena with a blue-rimmed black hole, under-hole orange growth bar, size-tiered objects (green swallowable vs. dimmed/locked higher tiers), and floating virtual joystick steering (`Score: 0/40`, `41s`, `Size 1`).
+- **Crowd Lanes**: renders a full-bleed 60fps sand corridor with a red tower (`48`), sliding barrier (`0/24`), central divider wall, paired multiplier/modifier gates (`×2`/`×2` vs. `+1`/`÷2`), and a wheeled blue cannon on a bottom rail controlled by touch/drag anywhere.
+- **Stack Sort**: renders dark-navy glass bottles with narrow necks, glossy layered liquid fills (no numbers), and animated vertical lift + yellow selection outline on the active bottle.
+- **Merge Drop & process recreation**: swipe-only 4×4 board with `Undo` and `Next level` (earlier force-stop/relaunch check verified process-recreation restore and `ModeTopBar` status-bar clearance).
 
 ## Remote ARM pool probe
 

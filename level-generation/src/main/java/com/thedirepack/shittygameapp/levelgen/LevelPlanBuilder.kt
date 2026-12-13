@@ -41,7 +41,7 @@ internal object LevelPlanBuilder {
         val (pixels, order) =
             planClearableArt(toInts(fullArt), width, height, config.colorCount, horizontallySymmetric)
         val plannedArt = toGrid(pixels, width, height)
-        val sources = buildSources(plannedArt, order, config.maxQuota)
+        val sources = buildSources(plannedArt, order, config.maxQuota, config.sourceLanes)
         val spec = LevelSpec(
             seed = seed,
             levelIndex = config.levelIndex,
@@ -104,7 +104,12 @@ internal object LevelPlanBuilder {
         }
     }
 
-    private fun buildSources(art: PixelGrid, order: List<Int>, maxQuota: Int): List<SourceContainer> {
+    private fun buildSources(
+        art: PixelGrid,
+        order: List<Int>,
+        maxQuota: Int,
+        sourceLanes: Int,
+    ): List<SourceContainer> {
         val sources = ArrayList<SourceContainer>()
         var number = 1
         for (value in order) {
@@ -112,7 +117,8 @@ internal object LevelPlanBuilder {
             val mass = art.count(color)
             check(mass > 0) { "planned color $value has no pixels" }
             for (quota in splitQuota(mass, maxQuota)) {
-                sources += SourceContainer(id = "src-$number", color = color, quota = quota)
+                val lane = (number - 1) % sourceLanes
+                sources += SourceContainer(id = "src-$number", color = color, quota = quota, lane = lane)
                 number++
             }
         }

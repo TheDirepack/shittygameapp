@@ -3,22 +3,16 @@ package com.thedirepack.shittygameapp.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,23 +24,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.thedirepack.shittygameapp.R
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.game.RopeReleaseViewModel
 import com.thedirepack.shittygameapp.modes.roperelease.RopeLossReason
-import com.thedirepack.shittygameapp.modes.roperelease.RopePayloadPhase
+import com.thedirepack.shittygameapp.modes.roperelease.units
+import kotlin.math.cos
+import kotlin.math.sin
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RopeReleaseScreen(
     viewModel: RopeReleaseViewModel,
@@ -57,20 +53,14 @@ fun RopeReleaseScreen(
     val state = uiState.state
     val world = state.world
 
-    var dragStart by remember { mutableStateOf<Offset?>(null) }
-    var dragEnd by remember { mutableStateOf<Offset?>(null) }
+    var slashStart by remember { mutableStateOf<Offset?>(null) }
+    var slashEnd by remember { mutableStateOf<Offset?>(null) }
 
-    val statusText = when {
-        state.outcome == Outcome.WON -> stringResource(R.string.rope_phase_captured)
-        state.outcome == Outcome.LOST -> when (state.terminalReason) {
-            RopeLossReason.OUT_OF_BOUNDS -> stringResource(R.string.rope_lost_bounds)
-            RopeLossReason.RESTING -> stringResource(R.string.rope_lost_resting)
-            RopeLossReason.FLIGHT_LIMIT -> stringResource(R.string.rope_lost_flight)
-            null -> stringResource(R.string.outcome_lost)
-        }
-        uiState.isSwinging -> stringResource(R.string.rope_phase_swinging)
-        state.payload.phase == RopePayloadPhase.FALLING -> stringResource(R.string.rope_phase_falling)
-        else -> stringResource(R.string.rope_phase_suspended)
+    val lostText = when (state.terminalReason) {
+        RopeLossReason.OUT_OF_BOUNDS -> stringResource(R.string.rope_lost_bounds)
+        RopeLossReason.RESTING -> stringResource(R.string.rope_lost_resting)
+        RopeLossReason.FLIGHT_LIMIT -> stringResource(R.string.rope_lost_flight)
+        null -> stringResource(R.string.outcome_lost)
     }
 
     Scaffold(
@@ -88,9 +78,8 @@ fun RopeReleaseScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -98,34 +87,29 @@ fun RopeReleaseScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.rope_stars, uiState.collectedStars, uiState.totalStars),
+                    text = "★ ${uiState.collectedStars} / ${uiState.totalStars}",
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFF57F17),
                 )
                 Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.rope_uncut, uiState.uncutCount),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(R.string.rope_hint),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
             Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFFD8B98A)),
             ) {
                 val bounds = world.bounds
-                val aspect = (bounds.maxX - bounds.minX).toFloat() / (bounds.maxY - bounds.minY).toFloat()
                 Canvas(
                     modifier = Modifier
-                        .widthIn(max = 280.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(aspect)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .fillMaxSize()
                         .pointerInput(uiState.levelIndex) {
                             fun toWorldX(px: Float): Double =
                                 bounds.minX + (px / size.width.toDouble()) * (bounds.maxX - bounds.minX)
@@ -135,14 +119,14 @@ fun RopeReleaseScreen(
 
                             detectDragGestures(
                                 onDragStart = { start ->
-                                    dragStart = start
-                                    dragEnd = start
+                                    slashStart = start
+                                    slashEnd = start
                                 },
                                 onDrag = { change, _ ->
                                     change.consume()
-                                    val prev = dragEnd ?: change.position
+                                    val prev = slashEnd ?: change.position
                                     val next = change.position
-                                    dragEnd = next
+                                    slashEnd = next
                                     viewModel.applySwipe(
                                         toWorldX(prev.x),
                                         toWorldY(prev.y),
@@ -151,14 +135,29 @@ fun RopeReleaseScreen(
                                     )
                                 },
                                 onDragEnd = {
-                                    dragStart = null
-                                    dragEnd = null
+                                    slashStart = null
+                                    slashEnd = null
                                 },
                                 onDragCancel = {
-                                    dragStart = null
-                                    dragEnd = null
+                                    slashStart = null
+                                    slashEnd = null
                                 },
                             )
+                        }
+                        .pointerInput(uiState.levelIndex) {
+                            fun toWorldX(px: Float): Double =
+                                bounds.minX + (px / size.width.toDouble()) * (bounds.maxX - bounds.minX)
+
+                            fun toWorldY(py: Float): Double =
+                                bounds.minY + (py / size.height.toDouble()) * (bounds.maxY - bounds.minY)
+
+                            detectTapGestures { tap ->
+                                viewModel.cutNearestRope(
+                                    toWorldX(tap.x),
+                                    toWorldY(tap.y),
+                                    maxDistance = units(10).toDouble(),
+                                )
+                            }
                         },
                 ) {
                     val spanX = (bounds.maxX - bounds.minX).toFloat()
@@ -166,126 +165,128 @@ fun RopeReleaseScreen(
                     fun mapX(wx: Long): Float = ((wx - bounds.minX).toFloat() / spanX) * size.width
                     fun mapY(wy: Long): Float = ((wy - bounds.minY).toFloat() / spanY) * size.height
 
-                    val rec = world.receiver
-                    drawRect(
-                        color = Color(0xFF81C784).copy(alpha = 0.45f),
-                        topLeft = Offset(mapX(rec.minX), mapY(rec.minY)),
-                        size = Size(mapX(rec.maxX) - mapX(rec.minX), mapY(rec.maxY) - mapY(rec.minY)),
-                    )
-                    drawRect(
-                        color = Color(0xFF2E7D32),
-                        topLeft = Offset(mapX(rec.minX), mapY(rec.minY)),
-                        size = Size(mapX(rec.maxX) - mapX(rec.minX), mapY(rec.maxY) - mapY(rec.minY)),
-                        style = Stroke(width = 3f),
-                    )
+                    // Subtle cardboard patches for tactile depth.
+                    drawRect(Color(0xFFCFA974), Offset(size.width * 0.06f, size.height * 0.05f), Size(size.width * 0.36f, size.height * 0.22f))
+                    drawRect(Color(0xFFE1C598), Offset(size.width * 0.44f, size.height * 0.14f), Size(size.width * 0.46f, size.height * 0.28f))
+                    drawRect(Color(0xFFCDA872), Offset(size.width * 0.10f, size.height * 0.62f), Size(size.width * 0.45f, size.height * 0.26f))
 
+                    // Barriers as wood planks.
                     world.barriers.forEach { b ->
-                        drawRect(
-                            color = Color(0xFF455A64),
+                        drawRoundRect(
+                            color = Color(0xFF5D4037),
                             topLeft = Offset(mapX(b.minX), mapY(b.minY)),
                             size = Size(mapX(b.maxX) - mapX(b.minX), mapY(b.maxY) - mapY(b.minY)),
+                            cornerRadius = CornerRadius(8f, 8f),
+                        )
+                        drawRoundRect(
+                            color = Color(0xFF8D6E63),
+                            topLeft = Offset(mapX(b.minX) + 3f, mapY(b.minY) + 3f),
+                            size = Size((mapX(b.maxX) - mapX(b.minX) - 6f).coerceAtLeast(1f), (mapY(b.maxY) - mapY(b.minY) - 6f).coerceAtLeast(1f)),
+                            cornerRadius = CornerRadius(6f, 6f),
                         )
                     }
 
+                    // Receiver character (green target with eyes & open mouth).
+                    val rec = world.receiver
+                    val recCenter = Offset((mapX(rec.minX) + mapX(rec.maxX)) / 2f, (mapY(rec.minY) + mapY(rec.maxY)) / 2f)
+                    val recR = minOf(mapX(rec.maxX) - mapX(rec.minX), mapY(rec.maxY) - mapY(rec.minY)) * 0.55f
+                    drawCircle(Color(0xFF4CAF50), recR, recCenter)
+                    drawCircle(Color(0xFF2E7D32), recR, recCenter, style = Stroke(4f))
+                    drawCircle(Color.White, recR * 0.24f, Offset(recCenter.x - recR * 0.30f, recCenter.y - recR * 0.20f))
+                    drawCircle(Color.White, recR * 0.24f, Offset(recCenter.x + recR * 0.30f, recCenter.y - recR * 0.20f))
+                    drawCircle(Color(0xFF1B1B1B), recR * 0.11f, Offset(recCenter.x - recR * 0.28f, recCenter.y - recR * 0.20f))
+                    drawCircle(Color(0xFF1B1B1B), recR * 0.11f, Offset(recCenter.x + recR * 0.28f, recCenter.y - recR * 0.20f))
+                    drawArc(
+                        color = Color(0xFFB71C1C),
+                        startAngle = 0f,
+                        sweepAngle = 180f,
+                        useCenter = true,
+                        topLeft = Offset(recCenter.x - recR * 0.42f, recCenter.y + recR * 0.02f),
+                        size = Size(recR * 0.84f, recR * 0.52f),
+                    )
+
+                    // Collectibles as 5-point golden stars.
                     world.collectibles.forEach { star ->
                         val collected = star.id in state.collectedIds
                         val center = Offset(mapX(star.x), mapY(star.y))
-                        val r = (star.radius.toFloat() / spanX) * size.width
+                        val outerR = (star.radius.toFloat() / spanX) * size.width * 1.15f
+                        val starPath = starPath(center, outerR, outerR * 0.48f)
                         if (collected) {
-                            drawCircle(
-                                color = Color(0xFFFFB300).copy(alpha = 0.35f),
-                                radius = r,
-                                center = center,
-                                style = Stroke(width = 2f),
-                            )
+                            drawPath(starPath, Color(0xFFFFD54F).copy(alpha = 0.25f), style = Stroke(3f))
                         } else {
-                            drawCircle(color = Color(0xFFFFD54F), radius = r, center = center)
-                            drawCircle(
-                                color = Color(0xFFF57F17),
-                                radius = r,
-                                center = center,
-                                style = Stroke(width = 2.5f),
-                            )
+                            drawPath(starPath, Color(0xFFFFEB3B))
+                            drawPath(starPath, Color(0xFFF57F17), style = Stroke(3.5f))
                         }
                     }
 
+                    // Anchors & ropes.
                     val anchorsById = world.anchors.associateBy { it.id }
                     val payloadPos = Offset(mapX(state.payload.x), mapY(state.payload.y))
-
                     state.joints.forEach { joint ->
                         val anchor = anchorsById.getValue(joint.anchorId)
                         val anchorPos = Offset(mapX(anchor.x), mapY(anchor.y))
                         if (!joint.cut) {
-                            drawLine(
-                                color = Color(0xFF8D6E63),
-                                start = anchorPos,
-                                end = payloadPos,
-                                strokeWidth = 6f,
-                            )
-                        } else {
-                            val stubEnd = Offset(anchorPos.x, anchorPos.y + 18f)
-                            drawLine(
-                                color = Color(0xFF8D6E63).copy(alpha = 0.35f),
-                                start = anchorPos,
-                                end = stubEnd,
-                                strokeWidth = 3f,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
-                            )
+                            val ropePath = Path().apply {
+                                moveTo(anchorPos.x, anchorPos.y)
+                                val midX = (anchorPos.x + payloadPos.x) / 2f
+                                val midY = (anchorPos.y + payloadPos.y) / 2f
+                                val sag = if (state.joints.count { !it.cut } > 1) 18f else 0f
+                                quadraticTo(midX, midY + sag, payloadPos.x, payloadPos.y)
+                            }
+                            drawPath(ropePath, Color(0xFF4E342E), style = Stroke(width = 7f, cap = StrokeCap.Round))
                         }
-                        drawCircle(color = Color(0xFF37474F), radius = 8f, center = anchorPos)
+                        // Blue anchor pin.
+                        drawCircle(Color(0xFF1E88E5), 14f, anchorPos)
+                        drawCircle(Color(0xFF90CAF9), 7f, anchorPos)
+                        drawCircle(Color(0xFF0D47A1), 14f, anchorPos, style = Stroke(2.5f))
                     }
 
-                    val payloadR = (world.payloadRadius.toFloat() / spanX) * size.width
-                    drawCircle(color = Color(0xFFE57373), radius = payloadR, center = payloadPos)
-                    drawCircle(
-                        color = Color(0xFFB71C1C),
-                        radius = payloadR,
-                        center = payloadPos,
-                        style = Stroke(width = 3f),
-                    )
+                    // Striped candy payload.
+                    val payloadR = (world.payloadRadius.toFloat() / spanX) * size.width * 1.3f
+                    drawCircle(Color(0xFFE53935), payloadR, payloadPos)
+                    drawCircle(Color(0xFFFFB74D), payloadR * 0.65f, payloadPos)
+                    drawCircle(Color(0xFFE53935), payloadR * 0.30f, payloadPos)
+                    drawCircle(Color(0xFF8E0000), payloadR, payloadPos, style = Stroke(3.5f))
 
-                    val s = dragStart
-                    val e = dragEnd
+                    // Live swipe slash trail.
+                    val s = slashStart
+                    val e = slashEnd
                     if (s != null && e != null) {
-                        drawLine(
-                            color = Color(0xFF00BCD4),
-                            start = s,
-                            end = e,
-                            strokeWidth = 5f,
+                        drawLine(Color.White, s, e, strokeWidth = 8f, cap = StrokeCap.Round)
+                        drawLine(Color(0xFF00E5FF), s, e, strokeWidth = 3.5f, cap = StrokeCap.Round)
+                    }
+                }
+
+                if (state.outcome != Outcome.RUNNING) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(16.dp),
+                    ) {
+                        OutcomeBanner(
+                            outcome = state.outcome,
+                            onNextLevel = viewModel::nextLevel,
+                            onRestart = viewModel::restartLevel,
+                            lostText = lostText,
                         )
                     }
                 }
             }
-
-            Text(
-                text = stringResource(R.string.rope_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                state.joints.forEach { joint ->
-                    val cd = stringResource(R.string.rope_cut_cd, joint.id)
-                    OutlinedButton(
-                        onClick = { viewModel.cutJoint(joint.id) },
-                        enabled = !joint.cut && state.outcome == Outcome.RUNNING,
-                        modifier = Modifier.semantics { contentDescription = cd },
-                    ) {
-                        Text(stringResource(R.string.rope_cut_button, joint.id))
-                    }
-                }
-            }
-
-            OutcomeBanner(
-                outcome = state.outcome,
-                onNextLevel = viewModel::nextLevel,
-                onRestart = viewModel::restartLevel,
-                lostText = statusText,
-            )
         }
     }
+}
+
+private fun starPath(center: Offset, outerRadius: Float, innerRadius: Float): Path {
+    val path = Path()
+    val angleStep = Math.PI / 5.0
+    var angle = -Math.PI / 2.0
+    for (i in 0 until 10) {
+        val r = if (i % 2 == 0) outerRadius else innerRadius
+        val x = center.x + (cos(angle) * r).toFloat()
+        val y = center.y + (sin(angle) * r).toFloat()
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        angle += angleStep
+    }
+    path.close()
+    return path
 }

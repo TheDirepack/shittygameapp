@@ -48,7 +48,7 @@
     <string name="rope_lost_bounds">Fell out of bounds</string>
     <string name="rope_lost_resting">Stopped on barrier</string>
     <string name="rope_lost_flight">Flight time expired</string>
-    <string name="rope_hint">Swipe across a rope or tap a cut button below.</string>
+    <string name="rope_hint">Swipe across ropes to cut</string>
     <string name="rope_cut_button">Cut %1$s</string>
     <string name="rope_cut_cd">Cut rope %1$s</string>
 

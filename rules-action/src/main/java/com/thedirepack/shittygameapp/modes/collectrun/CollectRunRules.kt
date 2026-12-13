@@ -112,14 +112,15 @@ internal object CollectRunRules {
 
     private fun clampToAxis(v: Double, lo: Double, hi: Double): Double = if (v < lo) lo else if (v > hi) hi else v
 
-    /** Absorb every pickup within radius, in stable list order, and report what was absorbed. */
+    /** Absorb every eligible pickup within radius, in stable list order, and report what was absorbed. */
     fun collectInRange(state: CollectRunState): Pair<List<CollectRunPickup>, List<CollectRunChange.PickupCollected>> {
-        val radiusSquared = absorbRadiusSquared(state)
         val remaining = ArrayList<CollectRunPickup>(state.pickups.size)
         val collectedEvents = ArrayList<CollectRunChange.PickupCollected>()
         var collectedSoFar = state.pickups.count { it.collected }
+        val startLevel = growthLevel(collectedSoFar, state.growthThresholds)
+        val radiusSquared = absorbRadiusSquared(state)
         for (pickup in state.pickups) {
-            if (pickup.collected) {
+            if (pickup.collected || startLevel < pickup.requiredLevel) {
                 remaining += pickup
                 continue
             }

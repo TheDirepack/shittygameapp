@@ -46,14 +46,15 @@ class AntArtGame : AntArtController {
         if (s.activeJobs.size >= s.maxActiveSlots) {
             return ActionResult(accepted = false, state = s, rejectionReason = RejectionReason.SLOTS_FULL)
         }
-        val first = s.queuedSources.firstOrNull()
-        if (first == null || first.id != sourceId) {
+        val candidate = s.queuedSources.firstOrNull { it.id == sourceId }
+        val laneFront = candidate?.let { c -> s.queuedSources.firstOrNull { it.lane == c.lane } }
+        if (candidate == null || laneFront == null || laneFront.id != candidate.id) {
             return ActionResult(accepted = false, state = s, rejectionReason = RejectionReason.SOURCE_INACCESSIBLE)
         }
-        val job = ActiveJob(sourceId = first.id, color = first.color, remainingQuota = first.quota)
+        val job = ActiveJob(sourceId = candidate.id, color = candidate.color, remainingQuota = candidate.quota)
         val moved = GameState(
             target = s.target,
-            queuedSources = s.queuedSources.drop(1),
+            queuedSources = s.queuedSources.filterNot { it.id == candidate.id },
             activeJobs = s.activeJobs + job,
             maxActiveSlots = s.maxActiveSlots,
         )
