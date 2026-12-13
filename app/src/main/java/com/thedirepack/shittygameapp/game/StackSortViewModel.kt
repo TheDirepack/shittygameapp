@@ -2,39 +2,52 @@ package com.thedirepack.shittygameapp.game
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.stacksort.StackSortAction
+import com.thedirepack.shittygameapp.modes.stacksort.StackSortChallengeGenerator
 import com.thedirepack.shittygameapp.modes.stacksort.StackSortChange
-import com.thedirepack.shittygameapp.modes.stacksort.StackSortGenerator
 import com.thedirepack.shittygameapp.modes.stacksort.StackSortMode
 import com.thedirepack.shittygameapp.modes.stacksort.StackSortState
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class StackPourEvent(
+    val fromIndex: Int,
+    val toIndex: Int,
+    val colorId: Int,
+    val nonce: Long,
+)
 
 data class StackSortUiState(
     val levelIndex: Int,
     val state: StackSortState,
     val selectedStackIndex: Int?,
+    val lastPour: StackPourEvent? = null,
 )
 
 class StackSortViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ModeSnapshotStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(StackSortMode, StackSortGenerator())
+    private val binding = GameBinding(StackSortMode, StackSortChallengeGenerator())
 
     private var session: ModeSession<StackSortState, StackSortAction, StackSortChange> =
         restoreOrStart()
     private var selectedIndex: Int? = null
+    private var lastPour: StackPourEvent? = null
+    private var pourNonce: Long = 0L
 
     private val _uiState = MutableStateFlow(buildUiState())
     val uiState: StateFlow<StackSortUiState> = _uiState.asStateFlow()
 
     init {
-        saveSnapshot()
+        saveSnapshotAsync()
     }
 
     fun tapStack(index: Int) {
@@ -53,19 +66,30 @@ class StackSortViewModel(application: Application) : AndroidViewModel(applicatio
             publish()
             return
         }
+        val pouredColor = current.stacks[selected].lastOrNull()
         val result = session.controller.dispatch(StackSortAction.Transfer(selected, index))
         selectedIndex = null
-        publish()
-        if (result.accepted) {
-            saveSnapshot()
+        if (result.accepted && pouredColor != null) {
+            pourNonce++
+            lastPour = StackPourEvent(
+                fromIndex = selected,
+                toIndex = index,
+                colorId = pouredColor,
+                nonce = pourNonce,
+            )
+            publish()
+            saveSnapshotAsync()
+        } else {
+            publish()
         }
     }
 
     fun undo() {
         if (session.controller.dispatch(StackSortAction.Undo).accepted) {
             selectedIndex = null
+            lastPour = null
             publish()
-            saveSnapshot()
+            saveSnapshotAsync()
         }
     }
 
@@ -80,13 +104,14 @@ class StackSortViewModel(application: Application) : AndroidViewModel(applicatio
     private fun startLevel(levelIndex: Int) {
         session = factory.create(binding, levelIndex)
         selectedIndex = null
+        lastPour = null
         publish()
-        saveSnapshot()
+        saveSnapshotAsync()
     }
 
     private fun restoreOrStart(): ModeSession<StackSortState, StackSortAction, StackSortChange> {
         val snapshot = store.load(StackSortMode.ID, StackSortCodec)
-        if (snapshot != null) {
+        if (snapshot != null && snapshot.generatorId == binding.generator.id) {
             runCatching {
                 return factory.create(binding, snapshot.levelIndex, restoredSnapshot = snapshot)
             }
@@ -99,14 +124,18 @@ class StackSortViewModel(application: Application) : AndroidViewModel(applicatio
             levelIndex = session.level.levelIndex,
             state = session.controller.state,
             selectedStackIndex = selectedIndex,
+            lastPour = lastPour,
         )
 
     private fun publish() {
         _uiState.value = buildUiState()
     }
 
-    private fun saveSnapshot() {
-        store.save(session.snapshot(), StackSortCodec)
+    private fun saveSnapshotAsync() {
+        val snap = session.snapshot()
+        viewModelScope.launch(Dispatchers.IO) {
+            store.save(snap, StackSortCodec)
+        }
     }
 
     private companion object {

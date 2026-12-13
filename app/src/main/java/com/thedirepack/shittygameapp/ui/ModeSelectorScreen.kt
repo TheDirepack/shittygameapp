@@ -148,6 +148,33 @@ private fun ModePreviewCanvas(mode: PlayableMode, modifier: Modifier = Modifier)
                     )
                 }
             }
+            PlayableMode.SAND_BLOCKS -> {
+                drawRect(Color(0xFF101624))
+                // Layered granular sand dunes at bottom.
+                val dune1 = Path().apply {
+                    moveTo(0f, h)
+                    lineTo(0f, h * 0.68f)
+                    quadraticTo(w * 0.28f, h * 0.56f, w * 0.52f, h * 0.72f)
+                    quadraticTo(w * 0.78f, h * 0.60f, w, h * 0.70f)
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(dune1, Color(0xFFE53935))
+                val dune2 = Path().apply {
+                    moveTo(0f, h)
+                    lineTo(0f, h * 0.80f)
+                    quadraticTo(w * 0.45f, h * 0.72f, w, h * 0.82f)
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(dune2, Color(0xFFFDD835))
+                // Falling T-tetromino above dunes.
+                val block = w * 0.10f
+                val bx = w * 0.35f
+                val by = h * 0.20f
+                drawRect(Color(0xFF1E88E5), Offset(bx, by), Size(block * 3f, block))
+                drawRect(Color(0xFF1E88E5), Offset(bx + block, by + block), Size(block, block))
+            }
             PlayableMode.ROPE_RELEASE -> {
                 drawRect(Color(0xFFD7B584))
                 val a1 = Offset(w * 0.28f, h * 0.18f)

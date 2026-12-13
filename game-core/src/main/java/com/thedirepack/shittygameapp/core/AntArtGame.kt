@@ -16,26 +16,38 @@ package com.thedirepack.shittygameapp.core
  * Win requires an empty target, no queued sources, and no active jobs, and takes
  * precedence over loss within the same step. Loss requires no win, no legal dispatch,
  * and no active job that can currently work.
+ *
+ * [physicsMode] selects target selection and stall detection (see
+ * [AntArtPhysicsMode]): CLASSIC_TOP_DOWN (default) keeps the original row-major
+ * exposure behavior, PERIMETER_BOTTOM_UP makes ants eat from the outer edge inward
+ * with bottom-up target scans. In PERIMETER_BOTTOM_UP, [runtimePhysics] (when given)
+ * settles the grid after every step that removed at least one pixel. Both parameters
+ * default so the one- and two-argument call sites behave exactly as before.
  */
-class AntArtGame : AntArtController {
+class AntArtGame(
+    val levelSpec: LevelSpec,
+    restoredState: GameState? = null,
+    val physicsMode: AntArtPhysicsMode = AntArtPhysicsMode.CLASSIC_TOP_DOWN,
+    val runtimePhysics: GridPhysics? = null,
+) : AntArtController {
     override val level: LevelSpec
+        get() = levelSpec
+
     private var currentState: GameState
 
     override val state: GameState
         get() = currentState
 
-    constructor(levelSpec: LevelSpec) {
-        level = levelSpec
-        currentState = levelSpec.initialState
-    }
-
-    constructor(levelSpec: LevelSpec, restoredState: GameState) {
-        require(
-            restoredState.target.width == levelSpec.fullArt.width &&
-                restoredState.target.height == levelSpec.fullArt.height,
-        ) { "restored target dimensions must match the level art" }
-        level = levelSpec
-        currentState = restoredState
+    init {
+        currentState = if (restoredState == null) {
+            levelSpec.initialState
+        } else {
+            require(
+                restoredState.target.width == levelSpec.fullArt.width &&
+                    restoredState.target.height == levelSpec.fullArt.height,
+            ) { "restored target dimensions must match the level art" }
+            restoredState
+        }
     }
 
     override fun dispatch(sourceId: String): ActionResult {
@@ -58,14 +70,14 @@ class AntArtGame : AntArtController {
             activeJobs = s.activeJobs + job,
             maxActiveSlots = s.maxActiveSlots,
         )
-        currentState = moved.copy(outcome = OutcomeEvaluator.evaluate(moved))
+        currentState = moved.copy(outcome = OutcomeEvaluator.evaluate(moved, physicsMode))
         return ActionResult(accepted = true, state = currentState, rejectionReason = null)
     }
 
     override fun step(): StepResult {
         val s = currentState
         if (s.outcome != Outcome.RUNNING) return StepResult(s, emptyList())
-        val result = StepResolver.resolve(s)
+        val result = StepResolver.resolve(s, physicsMode, runtimePhysics)
         currentState = result.state
         return result
     }

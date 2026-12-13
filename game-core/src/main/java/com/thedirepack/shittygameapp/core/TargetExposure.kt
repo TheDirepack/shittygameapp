@@ -30,4 +30,90 @@ internal object TargetExposure {
         }
         return null
     }
+
+    /**
+     * Perimeter reachability: empty cells are reachable when the space outside the
+     * grid floods into them through four-connected empty space from the boundary; a
+     * non-null pixel is reachable when it lies on the outer boundary (ants can always
+     * walk around the outside of the nest) or has a four-neighbor in that reachable
+     * empty set. Interior pockets sealed behind intact pixels are never reachable.
+     * Empty cells report their own membership in the flooded set.
+     */
+    fun isPerimeterReachable(grid: PixelGrid, row: Int, column: Int): Boolean {
+        val index = row * grid.width + column
+        if (grid.pixels[index] == null) return perimeterReachableEmpties(grid)[index]
+        if (row == 0 || row == grid.height - 1 || column == 0 || column == grid.width - 1) return true
+        val reachable = perimeterReachableEmpties(grid)
+        for (i in 0 until 4) {
+            val r = row + dy[i]
+            val c = column + dx[i]
+            if (r !in 0 until grid.height || c !in 0 until grid.width) continue
+            if (reachable[r * grid.width + c]) return true
+        }
+        return false
+    }
+
+    /**
+     * First perimeter-reachable pixel of [color], scanned bottom-up (and left-to-right
+     * within a row), so ants marching up from the nest at the bottom eat from the
+     * bottom / outer edge inward instead of blinking blocks off the top.
+     */
+    fun firstPerimeterReachableBottomUp(grid: PixelGrid, color: ColorId): GridPosition? {
+        val reachable = perimeterReachableEmpties(grid)
+        for (row in grid.height - 1 downTo 0) {
+            for (column in 0 until grid.width) {
+                if (grid.pixels[row * grid.width + column] != color) continue
+                if (row == 0 || row == grid.height - 1 || column == 0 || column == grid.width - 1) {
+                    return GridPosition(row, column)
+                }
+                for (i in 0 until 4) {
+                    val r = row + dy[i]
+                    val c = column + dx[i]
+                    if (r !in 0 until grid.height || c !in 0 until grid.width) continue
+                    if (reachable[r * grid.width + c]) return GridPosition(row, column)
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Membership of every cell in the empty set reachable by a four-neighbor flood
+     * that starts at all boundary empty cells (the out-of-bounds perimeter edges).
+     */
+    private fun perimeterReachableEmpties(grid: PixelGrid): BooleanArray {
+        val width = grid.width
+        val height = grid.height
+        val reachable = BooleanArray(width * height)
+        val queue = ArrayDeque<Int>()
+        fun flood(row: Int, column: Int) {
+            val index = row * width + column
+            if (grid.pixels[index] != null || reachable[index]) return
+            reachable[index] = true
+            queue.addLast(index)
+        }
+        for (row in 0 until height) {
+            flood(row, 0)
+            flood(row, width - 1)
+        }
+        for (column in 0 until width) {
+            flood(0, column)
+            flood(height - 1, column)
+        }
+        while (queue.isNotEmpty()) {
+            val index = queue.removeFirst()
+            val r = index / width
+            val c = index % width
+            for (i in 0 until 4) {
+                val nr = r + dy[i]
+                val nc = c + dx[i]
+                if (nr !in 0 until height || nc !in 0 until width) continue
+                val neighbor = nr * width + nc
+                if (grid.pixels[neighbor] != null || reachable[neighbor]) continue
+                reachable[neighbor] = true
+                queue.addLast(neighbor)
+            }
+        }
+        return reachable
+    }
 }

@@ -1,6 +1,11 @@
 package com.thedirepack.shittygameapp.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,12 +28,24 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +63,21 @@ fun StackSortScreen(
     val uiState by viewModel.uiState.collectAsState()
     val state = uiState.state
     val selected = uiState.selectedStackIndex
+    val lastPour = uiState.lastPour
+
+    val pourProgress = remember { Animatable(1f) }
+    val bottleTopCenters = remember { mutableStateMapOf<Int, Offset>() }
+    val overlayOrigin = remember { mutableStateMapOf<String, Offset>() }
+
+    LaunchedEffect(lastPour?.nonce) {
+        if (lastPour != null) {
+            pourProgress.snapTo(0f)
+            pourProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+            )
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -59,113 +91,217 @@ fun StackSortScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .onGloballyPositioned { coords ->
+                    overlayOrigin["root"] = coords.positionInRoot()
+                },
         ) {
-            val indexedStacks = state.stacks.mapIndexed { idx, stack -> idx to stack }
-            indexedStacks.chunked(4).forEach { rowStacks ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    rowStacks.forEach { (stackIndex, stack) ->
-                        val isSelected = stackIndex == selected
-                        val liftY by animateDpAsState(
-                            targetValue = if (isSelected) (-18).dp else 0.dp,
-                            label = "bottleLift",
-                        )
-                        val cd = stringResource(R.string.stack_cd, stackIndex + 1, stack.size)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .offset(y = liftY)
-                                .semantics { contentDescription = cd }
-                                .clickable(enabled = state.outcome == Outcome.RUNNING) {
-                                    viewModel.tapStack(stackIndex)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val perRow = if (state.stacks.size > 8) 5 else 4
+                val indexedStacks = state.stacks.mapIndexed { idx, stack -> idx to stack }
+                indexedStacks.chunked(perRow).forEach { rowStacks ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        rowStacks.forEach { (stackIndex, stack) ->
+                            val isSelected = stackIndex == selected
+                            val isComplete = stack.size == state.capacity && stack.all { it == stack[0] }
+                            val isPouringSource = lastPour?.fromIndex == stackIndex && pourProgress.value < 1f
+                            val isPouringTarget = lastPour?.toIndex == stackIndex && pourProgress.value < 1f
+
+                            val liftY by animateDpAsState(
+                                targetValue = when {
+                                    isSelected -> (-16).dp
+                                    isPouringSource -> (-10).dp
+                                    else -> 0.dp
                                 },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            // Narrow bottle rim / neck.
-                            Box(
-                                modifier = Modifier
-                                    .width(34.dp)
-                                    .height(10.dp)
-                                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                    .background(Color.White.copy(alpha = 0.22f))
-                                    .border(
-                                        width = 1.5.dp,
-                                        color = if (isSelected) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.65f),
-                                        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
-                                    ),
+                                animationSpec = tween(160),
+                                label = "bottleLift",
                             )
-                            // Glass bottle body with smooth layered liquid fills.
+                            val tiltDeg by animateFloatAsState(
+                                targetValue = when {
+                                    isPouringSource && lastPour != null ->
+                                        if (lastPour.toIndex >= lastPour.fromIndex) 22f else -22f
+                                    else -> 0f
+                                },
+                                animationSpec = tween(180),
+                                label = "bottleTilt",
+                            )
+                            val borderColor = when {
+                                isSelected -> Color(0xFFFFD54F)
+                                isComplete -> Color(0xFF69F0AE)
+                                isPouringTarget -> Color(0xFF80D8FF)
+                                else -> Color.White.copy(alpha = 0.65f)
+                            }
+                            val cd = stringResource(R.string.stack_cd, stackIndex + 1, stack.size)
                             Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 24.dp, bottomEnd = 24.dp))
-                                    .background(Color.White.copy(alpha = 0.09f))
-                                    .border(
-                                        width = if (isSelected) 3.dp else 2.dp,
-                                        color = if (isSelected) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.65f),
-                                        shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
-                                    )
-                                    .padding(horizontal = 4.dp, vertical = 5.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    .weight(1f)
+                                    .offset(y = liftY)
+                                    .graphicsLayer { rotationZ = tiltDeg }
+                                    .onGloballyPositioned { coords ->
+                                        val rootPos = coords.positionInRoot()
+                                        bottleTopCenters[stackIndex] = Offset(
+                                            x = rootPos.x + coords.size.width / 2f,
+                                            y = rootPos.y + 8f,
+                                        )
+                                    }
+                                    .semantics { contentDescription = cd }
+                                    .clickable(enabled = state.outcome == Outcome.RUNNING) {
+                                        viewModel.tapStack(stackIndex)
+                                    },
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                for (slot in (state.capacity - 1) downTo 0) {
-                                    val colorId = stack.getOrNull(slot)
-                                    val isBottom = slot == 0
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(38.dp)
-                                            .clip(
-                                                RoundedCornerShape(
-                                                    topStart = 4.dp,
-                                                    topEnd = 4.dp,
-                                                    bottomStart = if (isBottom) 18.dp else 4.dp,
-                                                    bottomEnd = if (isBottom) 18.dp else 4.dp,
-                                                ),
-                                            )
-                                            .background(
-                                                if (colorId != null) ArtPalette.colorForIndex(colorId)
-                                                else Color.Transparent,
+                                // Narrow bottle rim / neck.
+                                Box(
+                                    modifier = Modifier
+                                        .width(30.dp)
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = borderColor,
+                                            shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
+                                        ),
+                                )
+                                // Glass bottle body with glossy layered liquid fills.
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(
+                                            RoundedCornerShape(
+                                                topStart = 10.dp,
+                                                topEnd = 10.dp,
+                                                bottomStart = 22.dp,
+                                                bottomEnd = 22.dp,
                                             ),
-                                    )
+                                        )
+                                        .background(
+                                            if (isComplete) Color(0xFF69F0AE).copy(alpha = 0.14f)
+                                            else Color.White.copy(alpha = 0.08f),
+                                        )
+                                        .border(
+                                            width = if (isSelected || isComplete) 2.5.dp else 1.8.dp,
+                                            color = borderColor,
+                                            shape = RoundedCornerShape(
+                                                topStart = 10.dp,
+                                                topEnd = 10.dp,
+                                                bottomStart = 22.dp,
+                                                bottomEnd = 22.dp,
+                                            ),
+                                        )
+                                        .padding(horizontal = 4.dp, vertical = 5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    for (slot in (state.capacity - 1) downTo 0) {
+                                        val colorId = stack.getOrNull(slot)
+                                        val isBottom = slot == 0
+                                        val shape = RoundedCornerShape(
+                                            topStart = 4.dp,
+                                            topEnd = 4.dp,
+                                            bottomStart = if (isBottom) 16.dp else 4.dp,
+                                            bottomEnd = if (isBottom) 16.dp else 4.dp,
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(36.dp)
+                                                .clip(shape)
+                                                .background(
+                                                    if (colorId != null) {
+                                                        Brush.verticalGradient(
+                                                            colors = listOf(
+                                                                ArtPalette.highlightForIndex(colorId),
+                                                                ArtPalette.colorForIndex(colorId),
+                                                                ArtPalette.colorForIndex(colorId),
+                                                            ),
+                                                        )
+                                                    } else {
+                                                        Brush.verticalGradient(
+                                                            listOf(Color.Transparent, Color.Transparent),
+                                                        )
+                                                    },
+                                                ),
+                                        )
+                                    }
                                 }
                             }
                         }
+                        repeat(perRow - rowStacks.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
-                    repeat(4 - rowStacks.size) {
-                        Spacer(modifier = Modifier.weight(1f))
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = viewModel::undo,
+                        enabled = state.undoHistory.isNotEmpty() && state.outcome == Outcome.RUNNING,
+                    ) {
+                        Text(stringResource(R.string.undo))
+                    }
+                    OutlinedButton(onClick = viewModel::restartLevel) {
+                        Text(stringResource(R.string.restart), color = Color.White)
+                    }
+                }
+
+                OutcomeBanner(
+                    outcome = state.outcome,
+                    onNextLevel = viewModel::nextLevel,
+                    onRestart = viewModel::restartLevel,
+                )
+            }
+
+            // Animated liquid pour arc overlay.
+            val p = pourProgress.value
+            if (lastPour != null && p < 1f) {
+                val root = overlayOrigin["root"] ?: Offset.Zero
+                val from = bottleTopCenters[lastPour.fromIndex]
+                val to = bottleTopCenters[lastPour.toIndex]
+                if (from != null && to != null) {
+                    val start = from - root
+                    val end = to - root
+                    val streamColor = ArtPalette.colorForIndex(lastPour.colorId)
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val control = Offset(
+                            x = (start.x + end.x) / 2f,
+                            y = minOf(start.y, end.y) - 70f,
+                        )
+                        val alpha = (1f - p * 0.6f).coerceIn(0f, 1f)
+                        val arc = Path().apply {
+                            moveTo(start.x, start.y)
+                            quadraticTo(control.x, control.y, end.x, end.y)
+                        }
+                        drawPath(
+                            path = arc,
+                            color = streamColor.copy(alpha = alpha),
+                            style = Stroke(width = 14f * (1f - p * 0.4f), cap = StrokeCap.Round),
+                        )
+                        // Moving liquid droplet along quadratic bezier.
+                        val inv = 1f - p
+                        val dropX = inv * inv * start.x + 2 * inv * p * control.x + p * p * end.x
+                        val dropY = inv * inv * start.y + 2 * inv * p * control.y + p * p * end.y
+                        drawCircle(
+                            color = ArtPalette.highlightForIndex(lastPour.colorId),
+                            radius = 10f,
+                            center = Offset(dropX, dropY),
+                        )
                     }
                 }
             }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = viewModel::undo,
-                    enabled = state.undoHistory.isNotEmpty() && state.outcome == Outcome.RUNNING,
-                ) {
-                    Text(stringResource(R.string.undo))
-                }
-                OutlinedButton(onClick = viewModel::restartLevel) {
-                    Text(stringResource(R.string.restart), color = Color.White)
-                }
-            }
-
-            OutcomeBanner(
-                outcome = state.outcome,
-                onNextLevel = viewModel::nextLevel,
-                onRestart = viewModel::restartLevel,
-            )
         }
     }
 }

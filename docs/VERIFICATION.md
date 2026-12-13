@@ -2,11 +2,11 @@
 
 ## Result
 
-- **1143 tests completed, 0 failures, 0 errors, 0 skipped.**
+- **1177 tests completed, 0 failures, 0 errors, 0 skipped.**
 - `:app:lintDebug` completed successfully.
 - `:app:assembleDebug` completed successfully and produced `app/build/outputs/apk/debug/app-debug.apk`.
 
-The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 38, level-generation 39, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 297, rules-flow 132, rules-action 275, session 41, verification 64, app 6.
+The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 49, level-generation 47, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 303, rules-flow 141, rules-action 275, session 41, verification 64, app 6.
 
 ## Command
 
@@ -20,11 +20,11 @@ On this machine, the build used JDK 21.0.13.1 at `/home/max/.local/share/jdks/jd
 
 ## Coverage
 
-- Core ant-art rules, multi-lane source dispatch, exposure, slot lifecycle, atomic rejection, restore, and `SegmentIntersections` swipe-crossing geometry (`game-core`)
-- Symmetric and falling-art generators, lane-striped source queues, deterministic seeds, and witness replay (`level-generation`)
+- Core ant-art rules, multi-lane source dispatch, bottom-up perimeter BFS reachability (`AntArtPhysicsMode.PERIMETER_BOTTOM_UP`), shared `GranularSandPhysics`, exposure, slot lifecycle, atomic rejection, restore, and `SegmentIntersections` swipe-crossing geometry (`game-core`)
+- `:media`-quantized 12-template `ArtCatalog` / `MediaArtGenerator`, symmetric and falling-art generators, lane-striped source queues, deterministic seeds, and witness replay (`level-generation`)
 - Media quantization and bounded wave-function collapse (`media`, `wfc`)
 - Grid occupancy, directional drop, merge resolution, container transfer, active slots, and synchronous transport (`mechanics-*`)
-- Board, flow, and action game controllers and their generators (`rules-*`), including `rope_release` simultaneous tether+barrier re-projection, collectibles, `RopeSwipe`, and `PendulumSwingTemplate` interleaved swing witnesses; `collect_run` vector sliding, size-gated `CollectRunPickup.requiredLevel`, `CollectRunTimedGenerator`, and 60fps `CollectRunArenaGenerator`; and `CrowdLaneGenerator` plus 60fps continuous 2D `CrowdArenaMechanic` / `CrowdArenaGenerator`
+- Board, flow, and action game controllers and their generators (`rules-*`), including `StackSortChallengeGenerator` (4–9 colors, high-entropy mixing); `SandBlocksController` composing `GranularSandPhysics`; `rope_release` simultaneous tether+barrier re-projection, collectibles, `RopeSwipe`, and `PendulumSwingTemplate`; `collect_run` vector sliding, size-gated `CollectRunPickup.requiredLevel`, `CollectRunTimedGenerator`, and `CollectRunArenaGenerator`; and `CrowdLaneGenerator` plus `CrowdArenaMechanic` / `CrowdArenaGenerator`
 - Registry/session creation, snapshot restore, finite witness replay, and idempotent progress (`session`, `verification`)
 - App JSON snapshot codecs (including multi-lane `ant_art`, size-gated `collect_run`, and `CrowdArenaCodec`) and envelope round-trips across all 6 exposed vertical slices (`app`)
 
@@ -34,12 +34,10 @@ The standard registry contains 19 working modes: `ant_art`, `stack_sort`, `arrow
 
 `app/build/outputs/apk/debug/app-debug.apk` was installed and exercised live on the local Android emulator (`ConstructionCalc_API_36`, `emulator-5554`, Android 16.0, x86_64, 1080x2340) through `device_open`, `agent-device`, and `device_screenshot`:
 
-- **Mode Selector**: renders a 2-column visual grid with custom Compose `Canvas` artwork previews for all 6 playable games (`Ant Art`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Stack Sort`, `Merge Drop`), whole-card navigation, and no placeholders.
-- **Ant Art**: renders the 9×9 pixel art board, 5 active conveyor slots, and a 4-column source crate grid where the front crate of any lane is tappable; tapping Lane 4 dispatched out of order and auto-stepped clearing in real time with no `Step` or `Auto` debug buttons.
-- **Rope Release**: opens directly onto the 2-rope pendulum swing level on a full-bleed cardboard-toned `Canvas` with blue anchor pins, curved ropes, striped candy payload, 3 golden 5-point stars, wood shelf, and green character receiver; swipe-to-cut (and tap-on-rope fallback) replaces the old cut button bar.
-- **Collect Run**: renders a full-bleed 60fps city-block arena with a blue-rimmed black hole, under-hole orange growth bar, size-tiered objects (green swallowable vs. dimmed/locked higher tiers), and floating virtual joystick steering (`Score: 0/40`, `41s`, `Size 1`).
-- **Crowd Lanes**: renders a full-bleed 60fps sand corridor with a red tower (`48`), sliding barrier (`0/24`), central divider wall, paired multiplier/modifier gates (`×2`/`×2` vs. `+1`/`÷2`), and a wheeled blue cannon on a bottom rail controlled by touch/drag anywhere.
-- **Stack Sort**: renders dark-navy glass bottles with narrow necks, glossy layered liquid fills (no numbers), and animated vertical lift + yellow selection outline on the active bottle.
+- **Mode Selector**: renders a 2-column visual grid with custom Compose `Canvas` artwork previews for the playable games (`Ant Art`, `Stack Sort`, `Sand Blocks`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Merge Drop`), whole-card navigation, and no placeholders.
+- **Ant Art**: opens on `:media`-quantized 12×12 `Art Maps` (`Apple`, 61 pixels left) with 5 active slots and a 4-column crate grid; dispatching Lane 1 (Red, quota 6) ate 6 pixels from the bottom perimeter (`61 -> 55 pixels left`) while the remaining pixels tumbled and settled via shared `GranularSandPhysics` with animated worker ants.
+- **Sand Blocks**: renders a 60fps fine-grained `40×64` sand-pit `Canvas` with sparkling grains, active falling tetromino, next-piece preview, live score/clears HUD, and touch/button controls; hard-dropping dissolved a yellow piece into a settled granular sand pyramid below the next falling red T-tetromino.
+- **Stack Sort**: starts Level 1 on a thoroughly mixed 4-color + 2-empty-buffer challenge board (`StackSortChallengeGenerator`) using the upgraded 12-color high-contrast `ArtPalette` with glossy liquid gradients, animated bottle lift/tilt + liquid pour arc, and async IO saves.
 - **Merge Drop & process recreation**: swipe-only 4×4 board with `Undo` and `Next level` (earlier force-stop/relaunch check verified process-recreation restore and `ModeTopBar` status-bar clearance).
 
 ## Remote ARM pool probe

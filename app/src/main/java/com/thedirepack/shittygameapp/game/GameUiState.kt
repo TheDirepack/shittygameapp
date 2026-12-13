@@ -1,6 +1,7 @@
 package com.thedirepack.shittygameapp.game
 
 import com.thedirepack.shittygameapp.core.ActiveJob
+import com.thedirepack.shittygameapp.core.CellRemoval
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.core.PixelGrid
 import com.thedirepack.shittygameapp.core.SourceContainer
@@ -17,6 +18,9 @@ data class GameUiState(
     val outcome: Outcome,
     val autoStep: Boolean,
     val strategies: List<StrategyOption>,
+    val artName: String? = null,
+    val recentRemovals: List<CellRemoval> = emptyList(),
+    val removalNonce: Long = 0L,
 ) {
     val remainingPixels: Int
         get() = target?.pixels?.count { it != null } ?: 0

@@ -15,5 +15,6 @@ kotlin {
 
 dependencies {
     api(project(":game-core"))
+    api(project(":media"))
     testImplementation(libs.junit)
 }

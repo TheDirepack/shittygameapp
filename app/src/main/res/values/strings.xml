@@ -18,7 +18,9 @@
     <string name="mode_crowd_lanes_title">Crowd Lanes</string>
     <string name="mode_crowd_lanes_desc">Aim and hold fire to multiply crowds through gates and breach barriers.</string>
     <string name="mode_stack_sort_title">Stack Sort</string>
-    <string name="mode_stack_sort_desc">Tap stacks to group matching colors into full containers.</string>
+    <string name="mode_stack_sort_desc">Pour matching liquids into bottles until every color is sorted.</string>
+    <string name="mode_sand_blocks_title">Sand Blocks</string>
+    <string name="mode_sand_blocks_desc">Drop colored blocks that dissolve into sand; bridge left to right to clear.</string>
     <string name="mode_merge_drop_title">Merge Drop</string>
     <string name="mode_merge_drop_desc">Swipe tiles on a 4x4 grid to merge matching values.</string>
 
@@ -85,4 +87,7 @@
     <string name="merge_score">Score: %1$d</string>
     <string name="merge_best_tile">Max tile: %1$d</string>
     <string name="merge_hint">Swipe the board or use direction buttons to slide and merge.</string>
+    <string name="sand_score">Score: %1$d</string>
+    <string name="sand_clears">Clears: %1$d</string>
+    <string name="sand_next">Next</string>
 </resources>

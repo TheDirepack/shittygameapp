@@ -38,6 +38,7 @@ android {
 dependencies {
     implementation(project(":game-core"))
     implementation(project(":level-generation"))
+    implementation(project(":rules-flow"))
     implementation(project(":session"))
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

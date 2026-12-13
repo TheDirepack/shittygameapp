@@ -18,6 +18,7 @@ import com.thedirepack.shittygameapp.game.GameViewModel
 import com.thedirepack.shittygameapp.game.MergeDropViewModel
 import com.thedirepack.shittygameapp.game.PlayableMode
 import com.thedirepack.shittygameapp.game.RopeReleaseViewModel
+import com.thedirepack.shittygameapp.game.SandBlocksViewModel
 import com.thedirepack.shittygameapp.game.StackSortViewModel
 import com.thedirepack.shittygameapp.ui.AntArtScreen
 import com.thedirepack.shittygameapp.ui.CollectRunScreen
@@ -25,6 +26,7 @@ import com.thedirepack.shittygameapp.ui.CrowdLaneScreen
 import com.thedirepack.shittygameapp.ui.MergeDropScreen
 import com.thedirepack.shittygameapp.ui.ModeSelectorScreen
 import com.thedirepack.shittygameapp.ui.RopeReleaseScreen
+import com.thedirepack.shittygameapp.ui.SandBlocksScreen
 import com.thedirepack.shittygameapp.ui.StackSortScreen
 import com.thedirepack.shittygameapp.ui.theme.ShittyGameAppTheme
 import kotlinx.coroutines.launch
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private val collectRunViewModel: CollectRunViewModel by viewModels()
     private val crowdLaneViewModel: CrowdLaneViewModel by viewModels()
     private val stackSortViewModel: StackSortViewModel by viewModels()
+    private val sandBlocksViewModel: SandBlocksViewModel by viewModels()
     private val mergeDropViewModel: MergeDropViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +85,10 @@ class MainActivity : ComponentActivity() {
                         viewModel = stackSortViewModel,
                         onBack = hubViewModel::returnToMenu,
                     )
+                    PlayableMode.SAND_BLOCKS -> SandBlocksScreen(
+                        viewModel = sandBlocksViewModel,
+                        onBack = hubViewModel::returnToMenu,
+                    )
                     PlayableMode.MERGE_DROP -> MergeDropScreen(
                         viewModel = mergeDropViewModel,
                         onBack = hubViewModel::returnToMenu,
@@ -96,5 +103,6 @@ class MainActivity : ComponentActivity() {
         ropeReleaseViewModel.setInBackground(!foreground || activeMode != PlayableMode.ROPE_RELEASE)
         collectRunViewModel.setInBackground(!foreground || activeMode != PlayableMode.COLLECT_RUN)
         crowdLaneViewModel.setInBackground(!foreground || activeMode != PlayableMode.CROWD_LANES)
+        sandBlocksViewModel.setInBackground(!foreground || activeMode != PlayableMode.SAND_BLOCKS)
     }
 }
