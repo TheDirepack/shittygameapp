@@ -68,13 +68,13 @@ class SandBlocksViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun selectPit(pitId: String?) {
-        dropController.selectPit(pitId)
+    fun selectTray(trayId: String?) {
+        dropController.selectTray(trayId)
         publish()
     }
 
-    fun movePitTo(pitId: String?, targetX: Int) {
-        dropController.movePitTo(pitId, targetX)
+    fun dragTrayToward(trayId: String, targetCol: Int, targetRow: Int) {
+        dropController.dragTrayToward(trayId, targetCol, targetRow)
         publish()
     }
 
