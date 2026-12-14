@@ -1,18 +1,66 @@
 package com.thedirepack.shittygameapp.modes.sandblocks
 
 import com.thedirepack.shittygameapp.core.ColorId
-import com.thedirepack.shittygameapp.core.GranularSandPhysics
 import com.thedirepack.shittygameapp.core.Outcome
-import com.thedirepack.shittygameapp.core.PixelGrid
 
-/** Optional axis restriction on a sliding sand tray (matches Play Store ↔ sliders). */
+/** Optional axis restriction on a sliding sand tray (matches Play Store ↔ / ↕ sliders). */
 enum class TrayAxisLock {
     FREE,
     HORIZONTAL,
     VERTICAL,
 }
 
-/** A hollow colored tray/box on the 2D sliding grid beneath the sand tank. */
+/**
+ * A fine-grained sand tank embedded in the board coordinate space.
+ *
+ * Occupies grid cells `[gridCol .. gridCol + gridColsSpan)` × `[gridRow .. gridRow + gridRowsSpan)`.
+ * Grains are stored in a flat [IntArray] (`0 = empty`, `1..N = ColorId.value`) for zero-GC 60fps simulation.
+ */
+data class SandTank(
+    val id: String,
+    val gridCol: Int,
+    val gridRow: Int,
+    val gridColsSpan: Int,
+    val gridRowsSpan: Int,
+    val grainWidth: Int,
+    val grainHeight: Int,
+    val grains: IntArray,
+) {
+    fun countColor(colorValue: Int): Int {
+        var n = 0
+        for (g in grains) if (g == colorValue) n++
+        return n
+    }
+
+    fun remainingGrains(): Int {
+        var n = 0
+        for (g in grains) if (g != 0) n++
+        return n
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SandTank) return false
+        return id == other.id &&
+            gridCol == other.gridCol &&
+            gridRow == other.gridRow &&
+            gridColsSpan == other.gridColsSpan &&
+            gridRowsSpan == other.gridRowsSpan &&
+            grainWidth == other.grainWidth &&
+            grainHeight == other.grainHeight &&
+            grains.contentEquals(other.grains)
+    }
+
+    override fun hashCode(): Int {
+        var result = id.hashCode()
+        result = 31 * result + gridCol
+        result = 31 * result + gridRow
+        result = 31 * result + grains.contentHashCode()
+        return result
+    }
+}
+
+/** A hollow colored tray/box on the 2D sliding grid. */
 data class SandTray(
     val id: String,
     val color: ColorId,
@@ -27,22 +75,24 @@ data class SandTray(
 ) {
     val isFull: Boolean get() = filled >= capacity
     val fillFraction: Float get() = if (capacity <= 0) 1f else (filled.toFloat() / capacity).coerceIn(0f, 1f)
+    val area: Int get() = widthCells * heightCells
 
     fun occupies(c: Int, r: Int): Boolean =
         c in col until (col + widthCells) && r in row until (row + heightCells)
 }
 
 /**
- * Immutable state of a Rollic-style **Sand Blocks: Drop Puzzle** level:
- * a compact fine-grained sand tank at the top above a 2D sliding-tray grid.
+ * Immutable snapshot of a multi-tank, variable-grid Rollic-style **Sand Blocks: Drop Puzzle** level.
+ *
+ * The board is a unified `boardCols × boardRows` grid: [tanks] occupy fixed rectangular regions
+ * (typically at the top or sides), and [trays] slide freely across all remaining cells without
+ * overlapping tanks, walls, or other trays.
  */
 data class SandDropPuzzleState(
     val levelIndex: Int,
-    val tankWidth: Int,
-    val tankHeight: Int,
-    val tankGrid: PixelGrid,
-    val gridCols: Int,
-    val gridRows: Int,
+    val boardCols: Int,
+    val boardRows: Int,
+    val tanks: List<SandTank>,
     val trays: List<SandTray>,
     val activeTrayId: String?,
     val remainingTicks: Int,
@@ -50,28 +100,26 @@ data class SandDropPuzzleState(
     val stepCount: Int = 0,
     val outcome: Outcome = Outcome.RUNNING,
 ) {
-    val remainingGrains: Int get() = tankGrid.pixels.count { it != null }
+    val remainingGrains: Int get() = tanks.sumOf { it.remainingGrains() }
     val clearedTrays: Int get() = trays.count { it.isFull }
     val secondsLeft: Int get() = ((remainingTicks + 59) / 60).coerceAtLeast(0)
 }
 
 /**
- * Rollic-style "Sand Blocks: Drop Puzzle" controller.
+ * High-performance Rollic-style "Sand Blocks: Drop Puzzle" controller.
  *
- * Composes a compact top fine-sand tank (driven by shared [GranularSandPhysics]) with a
- * 2D sliding-block grid below. Players slide hollow colored trays in 2D without overlapping
- * other trays; when a tray touches row 0 directly beneath matching sand in the tank, those
- * grains pour into the tray until it hits 100% and clears off the grid.
+ * Improvements:
+ * - Zero-allocation [IntArray] cellular-automata sand simulation with fluid angle-of-repose
+ *   (straight down, ±1 diagonal, ±2 shallow slide) and generous funnel pull near active trays.
+ * - Multi-tank, variable-grid-size levels (`6×7` through `8×8`) with varied tray sizes
+ *   (`1×1`, `1×2`, `2×1`, `2×2`, `3×1`) and area-proportional capacities.
+ * - Strict 2D collision against tanks and other active trays, plus smooth single-step sliding.
  */
 class SandDropPuzzleController(
     seed: Long,
     levelIndex: Int = 0,
-    val tankWidth: Int = DEFAULT_TANK_WIDTH,
-    val tankHeight: Int = DEFAULT_TANK_HEIGHT,
 ) {
-    private val physics = GranularSandPhysics()
     private var currentState: SandDropPuzzleState = generateLevel(seed, levelIndex)
-
     val state: SandDropPuzzleState get() = currentState
 
     fun selectTray(trayId: String?) {
@@ -82,7 +130,10 @@ class SandDropPuzzleController(
         }
     }
 
-    /** Attempts a single-cell orthogonal step for [trayId], respecting bounds, axis locks, and tray collisions. */
+    /** Returns true if [movingId] can occupy `(col, row, w, h)` without hitting bounds, tanks, or other trays. */
+    fun canPlaceTray(movingId: String, col: Int, row: Int, w: Int, h: Int): Boolean =
+        canPlace(currentState, movingId, col, row, w, h)
+
     fun trySlideTray(trayId: String, dCol: Int, dRow: Int): Boolean {
         val s = currentState
         if (s.outcome != Outcome.RUNNING) return false
@@ -103,13 +154,9 @@ class SandDropPuzzleController(
         return true
     }
 
-    /**
-     * Smoothly steps [trayId] cell-by-cell toward ([targetCol], [targetRow]) along unobstructed
-     * paths (sliding cleanly around corners without ever overlapping another tray).
-     */
+    /** Steps [trayId] cell-by-cell toward ([targetCol], [targetRow]) without ever overlapping obstacles. */
     fun dragTrayToward(trayId: String, targetCol: Int, targetRow: Int) {
-        val s = currentState
-        if (s.outcome != Outcome.RUNNING) return
+        if (currentState.outcome != Outcome.RUNNING) return
         repeat(8) {
             val tray = currentState.trays.firstOrNull { it.id == trayId && !it.isFull } ?: return
             val dx = targetCol - tray.col
@@ -129,63 +176,80 @@ class SandDropPuzzleController(
         }
     }
 
-    /** Advances tank sand physics, pours matching sand into row-0 trays, and ticks the countdown timer. */
+    /** Advances fluid sand physics in every tank, drains matching sand into touching trays, and ticks timer. */
     fun step(): SandDropPuzzleState {
         var s = currentState
         if (s.outcome != Outcome.RUNNING) return s
 
-        // 1. Run 2 cellular-automata substeps in the top sand tank.
-        var tank = s.tankGrid
-        for (sub in 0 until SUBSTEPS_PER_TICK) {
-            tank = physics.stepOnce(tank, stepIndex = s.stepCount * SUBSTEPS_PER_TICK + sub).grid
+        // 1. Advance fluid granular sand in each tank (fast flat IntArray, 2 substeps per frame).
+        val updatedTanks = s.tanks.map { tank ->
+            val buf = tank.grains.copyOf()
+            for (sub in 0 until SUBSTEPS_PER_TICK) {
+                stepFluidSand(buf, tank.grainWidth, tank.grainHeight, s.stepCount * SUBSTEPS_PER_TICK + sub)
+            }
+            tank.copy(grains = buf)
         }
 
-        // 2. Any active tray touching row 0 vacuums matching sand from the bottom of the tank
-        //    within the tray's horizontal span.
-        val pixels = tank.pixels.toMutableList()
+        // 2. Any active tray directly below a tank (row == tankBottom) drains matching sand
+        //    with generous funnel pull (±3 grain cols leeway) so sand flows naturally without stranding.
         val trays = s.trays.toMutableList()
-        val colsPerCell = s.tankWidth.toFloat() / s.gridCols.toFloat()
-
         for (i in trays.indices) {
             val tray = trays[i]
             if (tray.isFull) {
                 if (tray.pouringNow) trays[i] = tray.copy(pouringNow = false)
                 continue
             }
-            if (tray.row != 0) {
-                if (tray.pouringNow) trays[i] = tray.copy(pouringNow = false)
-                continue
-            }
 
-            val minTankCol = (tray.col * colsPerCell).toInt().coerceIn(0, s.tankWidth - 1)
-            val maxTankCol = (((tray.col + tray.widthCells) * colsPerCell).toInt() - 1)
-                .coerceIn(minTankCol, s.tankWidth - 1)
+            var totalDrained = 0
+            val trayColor = tray.color.value
 
-            var drained = 0
-            // Scan the bottom 2 grain rows under this tray's opening (alternating horizontal direction).
-            val scanRows = intArrayOf(s.tankHeight - 1, (s.tankHeight - 2).coerceAtLeast(0))
-            for (r in scanRows) {
-                val rowOff = r * s.tankWidth
-                val leftToRight = (s.stepCount + r) % 2 == 0
-                val colRange = if (leftToRight) minTankCol..maxTankCol else maxTankCol downTo minTankCol
-                for (c in colRange) {
-                    if (drained >= MAX_POUR_PER_TRAY_PER_TICK || tray.filled + drained >= tray.capacity) break
-                    val idx = rowOff + c
-                    if (pixels[idx] == tray.color) {
-                        pixels[idx] = null
-                        drained++
+            for (tank in updatedTanks) {
+                val tankBottomRow = tank.gridRow + tank.gridRowsSpan
+                if (tray.row != tankBottomRow) continue
+                val overlapStart = maxOf(tray.col, tank.gridCol)
+                val overlapEnd = minOf(tray.col + tray.widthCells, tank.gridCol + tank.gridColsSpan)
+                if (overlapStart >= overlapEnd) continue
+
+                val gPerCell = tank.grainWidth.toFloat() / tank.gridColsSpan.toFloat()
+                val minG = (((overlapStart - tank.gridCol) * gPerCell).toInt() - FUNNEL_LEEWAY_GRAINS)
+                    .coerceIn(0, tank.grainWidth - 1)
+                val maxG = (((overlapEnd - tank.gridCol) * gPerCell).toInt() - 1 + FUNNEL_LEEWAY_GRAINS)
+                    .coerceIn(minG, tank.grainWidth - 1)
+
+                val buf = tank.grains
+                // Check bottom 3 grain rows for fluid, forgiving pouring.
+                val rowsToScan = minOf(3, tank.grainHeight)
+                for (dr in 0 until rowsToScan) {
+                    val r = tank.grainHeight - 1 - dr
+                    val rowOff = r * tank.grainWidth
+                    val ltr = (s.stepCount + r) % 2 == 0
+                    val range = if (ltr) minG..maxG else maxG downTo minG
+                    for (c in range) {
+                        if (totalDrained >= MAX_POUR_PER_TRAY_PER_TICK ||
+                            tray.filled + totalDrained >= tray.capacity
+                        ) {
+                            break
+                        }
+                        val idx = rowOff + c
+                        if (buf[idx] == trayColor) {
+                            buf[idx] = 0
+                            totalDrained++
+                        }
+                    }
+                    if (totalDrained >= MAX_POUR_PER_TRAY_PER_TICK ||
+                        tray.filled + totalDrained >= tray.capacity
+                    ) {
+                        break
                     }
                 }
-                if (drained >= MAX_POUR_PER_TRAY_PER_TICK || tray.filled + drained >= tray.capacity) break
             }
 
             trays[i] = tray.copy(
-                filled = tray.filled + drained,
-                pouringNow = drained > 0 && (tray.filled + drained) < tray.capacity,
+                filled = tray.filled + totalDrained,
+                pouringNow = totalDrained > 0 && (tray.filled + totalDrained) < tray.capacity,
             )
         }
 
-        val updatedTank = PixelGrid(s.tankWidth, s.tankHeight, pixels)
         val nextTicks = (s.remainingTicks - 1).coerceAtLeast(0)
         val allCleared = trays.all { it.isFull }
         val nextOutcome = when {
@@ -196,7 +260,7 @@ class SandDropPuzzleController(
         val nextActive = s.activeTrayId?.takeIf { id -> trays.any { it.id == id && !it.isFull } }
 
         s = s.copy(
-            tankGrid = updatedTank,
+            tanks = updatedTanks,
             trays = trays,
             activeTrayId = nextActive,
             remainingTicks = nextTicks,
@@ -207,6 +271,57 @@ class SandDropPuzzleController(
         return s
     }
 
+    /**
+     * Loose, fluid cellular-automata sand step:
+     * straight down -> ±1 diagonal -> ±2 shallow slide (giving a realistic flatter sand slope
+     * instead of stiff 45° stairs that strand sand in corners).
+     */
+    private fun stepFluidSand(buf: IntArray, w: Int, h: Int, stepIdx: Int) {
+        val ltr = (stepIdx and 1) == 0
+        for (r in h - 2 downTo 0) {
+            val rowOff = r * w
+            val belowOff = (r + 1) * w
+            val colRange = if (ltr) 0 until w else (w - 1) downTo 0
+            for (c in colRange) {
+                val g = buf[rowOff + c]
+                if (g == 0) continue
+
+                // 1. Straight down
+                if (buf[belowOff + c] == 0) {
+                    buf[belowOff + c] = g
+                    buf[rowOff + c] = 0
+                    continue
+                }
+                // 2. Diagonal ±1 (alternating parity)
+                val firstDir = if (((stepIdx + r + c) and 1) == 0) -1 else 1
+                val d1 = c + firstDir
+                if (d1 in 0 until w && buf[belowOff + d1] == 0) {
+                    buf[belowOff + d1] = g
+                    buf[rowOff + c] = 0
+                    continue
+                }
+                val d2 = c - firstDir
+                if (d2 in 0 until w && buf[belowOff + d2] == 0) {
+                    buf[belowOff + d2] = g
+                    buf[rowOff + c] = 0
+                    continue
+                }
+                // 3. Shallow ±2 slide for looser, more fluid sand leveling
+                val s1 = c + firstDir * 2
+                if (s1 in 0 until w && buf[rowOff + d1] == 0 && buf[belowOff + s1] == 0) {
+                    buf[belowOff + s1] = g
+                    buf[rowOff + c] = 0
+                    continue
+                }
+                val s2 = c - firstDir * 2
+                if (s2 in 0 until w && buf[rowOff + d2] == 0 && buf[belowOff + s2] == 0) {
+                    buf[belowOff + s2] = g
+                    buf[rowOff + c] = 0
+                }
+            }
+        }
+    }
+
     private fun canPlace(
         s: SandDropPuzzleState,
         movingId: String,
@@ -215,28 +330,118 @@ class SandDropPuzzleController(
         w: Int,
         h: Int,
     ): Boolean {
-        if (col < 0 || row < 0 || col + w > s.gridCols || row + h > s.gridRows) return false
+        if (col < 0 || row < 0 || col + w > s.boardCols || row + h > s.boardRows) return false
+        for (tank in s.tanks) {
+            val ox = col < tank.gridCol + tank.gridColsSpan && col + w > tank.gridCol
+            val oy = row < tank.gridRow + tank.gridRowsSpan && row + h > tank.gridRow
+            if (ox && oy) return false
+        }
         for (other in s.trays) {
             if (other.id == movingId || other.isFull) continue
-            val overlapX = col < other.col + other.widthCells && col + w > other.col
-            val overlapY = row < other.row + other.heightCells && row + h > other.row
-            if (overlapX && overlapY) return false
+            val ox = col < other.col + other.widthCells && col + w > other.col
+            val oy = row < other.row + other.heightCells && row + h > other.row
+            if (ox && oy) return false
         }
         return true
     }
 
+    private data class TankBlueprint(val col: Int, val row: Int, val w: Int, val h: Int)
+    private data class TrayBlueprint(
+        val col: Int,
+        val row: Int,
+        val w: Int,
+        val h: Int,
+        val colorSlot: Int,
+        val lock: TrayAxisLock = TrayAxisLock.FREE,
+    )
+
     private fun generateLevel(seed: Long, levelIndex: Int): SandDropPuzzleState {
         var rng = mix64(seed + levelIndex.toLong() * 0x9E3779B97F4A7C15uL.toLong())
-        val gridCols = 6
-        val gridRows = if (levelIndex < 2) 5 else 6
-        val colorCount = (4 + levelIndex / 2).coerceAtMost(6)
 
-        // Build colorful layered sand waves in the top tank (bottom colors on left/right, upper layers on top).
-        val pixels = MutableList<ColorId?>(tankWidth * tankHeight) { null }
-        val colorCounts = IntArray(colorCount + 1)
+        // Distinct level archetypes varying grid size, tank count/layout, and tray sizes/shapes.
+        val archetype = levelIndex % 4
+        val boardCols: Int
+        val boardRows: Int
+        val tankBlueprints: List<TankBlueprint>
+        val trayBlueprints: List<TrayBlueprint>
+        val colorCount: Int
 
-        // Pick a deterministic permutation of colors 1..colorCount.
-        val palette = (1..colorCount).toMutableList()
+        when (archetype) {
+            0 -> {
+                // Classic 6x7: 1 wide top tank, mixed 2x2 + 2x1 + 1x2 trays.
+                boardCols = 6
+                boardRows = 7
+                colorCount = 4
+                tankBlueprints = listOf(TankBlueprint(0, 0, 6, 2))
+                trayBlueprints = listOf(
+                    TrayBlueprint(1, 2, 2, 2, colorSlot = 0),
+                    TrayBlueprint(4, 2, 2, 1, colorSlot = 1),
+                    TrayBlueprint(0, 5, 2, 2, colorSlot = 2),
+                    TrayBlueprint(2, 5, 2, 2, colorSlot = 3),
+                    TrayBlueprint(4, 4, 2, 2, colorSlot = 1),
+                )
+            }
+            1 -> {
+                // Twin-Tank 7x7: 2 separate top tanks (left 3-wide, right 3-wide), varied tray sizes + ↔ slider.
+                boardCols = 7
+                boardRows = 7
+                colorCount = 4
+                tankBlueprints = listOf(
+                    TankBlueprint(0, 0, 3, 2),
+                    TankBlueprint(4, 0, 3, 2),
+                )
+                trayBlueprints = listOf(
+                    TrayBlueprint(0, 3, 2, 1, colorSlot = 0, lock = TrayAxisLock.HORIZONTAL),
+                    TrayBlueprint(5, 3, 2, 1, colorSlot = 1, lock = TrayAxisLock.HORIZONTAL),
+                    TrayBlueprint(2, 2, 2, 2, colorSlot = 2),
+                    TrayBlueprint(0, 5, 2, 2, colorSlot = 3),
+                    TrayBlueprint(3, 5, 2, 2, colorSlot = 0),
+                    TrayBlueprint(5, 5, 2, 2, colorSlot = 1),
+                )
+            }
+            2 -> {
+                // Split-Level Multi-Tank 7x8: top center tank + mid-left side tank + small & large trays.
+                boardCols = 7
+                boardRows = 8
+                colorCount = 5
+                tankBlueprints = listOf(
+                    TankBlueprint(1, 0, 5, 2),
+                    TankBlueprint(0, 4, 2, 2),
+                )
+                trayBlueprints = listOf(
+                    TrayBlueprint(3, 2, 2, 2, colorSlot = 0),
+                    TrayBlueprint(5, 2, 2, 1, colorSlot = 1),
+                    TrayBlueprint(3, 4, 1, 2, colorSlot = 2),
+                    TrayBlueprint(5, 4, 2, 2, colorSlot = 3),
+                    TrayBlueprint(0, 6, 2, 2, colorSlot = 4),
+                    TrayBlueprint(2, 6, 3, 1, colorSlot = 1),
+                    TrayBlueprint(5, 6, 2, 2, colorSlot = 2),
+                )
+            }
+            else -> {
+                // Wide 8x8 Multi-Tank Challenge: 2 wide tanks + 6 colors + varied 1x1, 1x2, 2x1, 2x2, 3x1 trays.
+                boardCols = 8
+                boardRows = 8
+                colorCount = 6
+                tankBlueprints = listOf(
+                    TankBlueprint(0, 0, 4, 2),
+                    TankBlueprint(4, 0, 4, 2),
+                )
+                trayBlueprints = listOf(
+                    TrayBlueprint(1, 2, 2, 2, colorSlot = 0),
+                    TrayBlueprint(5, 2, 2, 1, colorSlot = 1, lock = TrayAxisLock.HORIZONTAL),
+                    TrayBlueprint(0, 4, 1, 2, colorSlot = 2),
+                    TrayBlueprint(2, 4, 3, 1, colorSlot = 3),
+                    TrayBlueprint(6, 4, 2, 2, colorSlot = 4),
+                    TrayBlueprint(0, 6, 2, 2, colorSlot = 5),
+                    TrayBlueprint(3, 6, 2, 2, colorSlot = 1),
+                    TrayBlueprint(6, 6, 2, 2, colorSlot = 2),
+                )
+            }
+        }
+
+        // Deterministic color permutation so every level feels fresh.
+        val palette = (1..maxOf(colorCount, 6)).toMutableList()
         for (i in palette.lastIndex downTo 1) {
             rng = mix64(rng)
             val j = ((rng ushr 1) % (i + 1)).toInt()
@@ -245,121 +450,87 @@ class SandDropPuzzleController(
             palette[j] = tmp
         }
 
-        val cBottomLeft = palette[0]
-        val cBottomRight = palette[1]
-        val cMid = palette[2]
-        val cTop = palette[3]
-        val cExtra1 = if (colorCount >= 5) palette[4] else cTop
-        val cExtra2 = if (colorCount >= 6) palette[5] else cMid
+        val usedColors = trayBlueprints.map { palette[it.colorSlot % colorCount] }.distinct()
+        val colorCounts = IntArray(13)
 
-        val startRow = (tankHeight * 0.14f).toInt()
-        for (c in 0 until tankWidth) {
-            val u = c.toDouble() / tankWidth.toDouble()
-            // Gentle wavy dunes like Play Store shot_1.png.
-            val wave1 = (kotlin.math.sin(u * kotlin.math.PI * 2.0 + levelIndex) * 3.0).toInt()
-            val wave2 = (kotlin.math.cos(u * kotlin.math.PI * 1.5 - levelIndex) * 3.0).toInt()
-            val topEnd = (tankHeight * 0.42f).toInt() + wave1
-            val midEnd = (tankHeight * 0.74f).toInt() + wave2
-
-            for (r in startRow until tankHeight) {
-                val colorVal = when {
-                    r < topEnd -> if (colorCount >= 5 && u > 0.52) cExtra1 else cTop
-                    r < midEnd -> if (colorCount >= 6 && u < 0.42) cExtra2 else cMid
-                    else -> if (u < 0.5) cBottomLeft else cBottomRight
-                }
-                pixels[r * tankWidth + c] = ColorId(colorVal)
-                colorCounts[colorVal]++
-            }
-        }
-
-        // Place trays on the 2D grid below the tank with guaranteed maneuvering space at row 0..1.
-        // Every color's total tray capacity equals its exact grain count in the tank.
-        val trays = mutableListOf<SandTray>()
-        val occupied = Array(gridRows) { BooleanArray(gridCols) }
-
-        fun reserve(c: Int, r: Int, w: Int, h: Int): Boolean {
-            if (c < 0 || r < 0 || c + w > gridCols || r + h > gridRows) return false
-            for (rr in r until r + h) {
-                for (cc in c until c + w) {
-                    if (occupied[rr][cc]) return false
-                }
-            }
-            for (rr in r until r + h) {
-                for (cc in c until c + w) {
-                    occupied[rr][cc] = true
-                }
-            }
-            return true
-        }
-
-        // Candidate tray slots arranged like shot_1.png: open corridor near row 0, trays nested below.
-        data class SlotSpec(val col: Int, val row: Int, val w: Int, val h: Int, val lock: TrayAxisLock = TrayAxisLock.FREE)
-
-        val candidateSlots = if (levelIndex == 0) {
-            listOf(
-                SlotSpec(1, 1, 2, 2), // easy access to top
-                SlotSpec(2, 3, 2, 2),
-                SlotSpec(0, 3, 2, 2),
-                SlotSpec(4, 3, 2, 2),
-            )
-        } else {
-            listOf(
-                SlotSpec(0, 1, 2, 2),
-                SlotSpec(4, 1, 2, 2),
-                SlotSpec(2, 2, 2, 2),
-                SlotSpec(0, 3, 2, 2),
-                SlotSpec(4, 3, 2, 2),
-                SlotSpec(2, 4, 2, 1, if (levelIndex >= 2) TrayAxisLock.HORIZONTAL else TrayAxisLock.FREE),
-            )
-        }
-
-        var trayCounter = 0
-        for (colorVal in palette) {
-            val totalMass = colorCounts[colorVal]
-            if (totalMass <= 0) continue
-            val slot = candidateSlots.firstOrNull { reserve(it.col, it.row, it.w, it.h) }
-            if (slot != null) {
-                trayCounter++
-                trays += SandTray(
-                    id = "tray_$trayCounter",
-                    color = ColorId(colorVal),
-                    col = slot.col,
-                    row = slot.row,
-                    widthCells = slot.w,
-                    heightCells = slot.h,
-                    capacity = totalMass,
-                    axisLock = slot.lock,
-                )
+        // Fill each tank with fine layered sand dunes (`16` grains per grid cell wide/tall).
+        val tanks = tankBlueprints.mapIndexed { tIdx, bp ->
+            val gw = bp.w * GRAINS_PER_CELL
+            val gh = bp.h * GRAINS_PER_CELL
+            val grains = IntArray(gw * gh)
+            val startRow = (gh * 0.14f).toInt()
+            // Distribute subsets of usedColors across tanks so each tank has 2-4 vibrant layers.
+            val tankColors = if (tankBlueprints.size == 1) {
+                usedColors
             } else {
-                // Fallback: place a 1x2 or 1x1 tray in any free cell.
-                outer@ for (r in gridRows - 1 downTo 1) {
-                    for (c in 0 until gridCols) {
-                        if (reserve(c, r, 1, 1)) {
-                            trayCounter++
-                            trays += SandTray(
-                                id = "tray_$trayCounter",
-                                color = ColorId(colorVal),
-                                col = c,
-                                row = r,
-                                widthCells = 1,
-                                heightCells = 1,
-                                capacity = totalMass,
-                            )
-                            break@outer
-                        }
-                    }
+                usedColors.filterIndexed { idx, _ -> idx % tankBlueprints.size == tIdx || idx < 2 }
+                    .ifEmpty { usedColors }
+            }
+            val nBands = tankColors.size.coerceAtLeast(1)
+            for (c in 0 until gw) {
+                val u = c.toDouble() / gw.toDouble()
+                val wave = (kotlin.math.sin(u * kotlin.math.PI * 2.0 + levelIndex + tIdx) * 2.5).toInt()
+                for (r in startRow until gh) {
+                    val norm = ((r - startRow + wave).coerceAtLeast(0)).toDouble() /
+                        (gh - startRow).coerceAtLeast(1).toDouble()
+                    val band = (norm * nBands).toInt().coerceIn(0, nBands - 1)
+                    // Put lower-index colors near the bottom so early accessible trays match immediately!
+                    val colorVal = tankColors[nBands - 1 - band]
+                    grains[r * gw + c] = colorVal
+                    colorCounts[colorVal]++
                 }
+            }
+            SandTank(
+                id = "tank_${tIdx + 1}",
+                gridCol = bp.col,
+                gridRow = bp.row,
+                gridColsSpan = bp.w,
+                gridRowsSpan = bp.h,
+                grainWidth = gw,
+                grainHeight = gh,
+                grains = grains,
+            )
+        }
+
+        // Split each color's exact sand mass across trays of that color proportionally to tray area!
+        val traysByColor = trayBlueprints.indices.groupBy { palette[trayBlueprints[it].colorSlot % colorCount] }
+        val capacities = IntArray(trayBlueprints.size)
+        for ((colorVal, indices) in traysByColor) {
+            val totalMass = colorCounts[colorVal]
+            val totalArea = indices.sumOf { trayBlueprints[it].w * trayBlueprints[it].h }.coerceAtLeast(1)
+            var assigned = 0
+            indices.forEachIndexed { pos, idx ->
+                val cap = if (pos == indices.lastIndex) {
+                    (totalMass - assigned).coerceAtLeast(1)
+                } else {
+                    val share = (totalMass * (trayBlueprints[idx].w * trayBlueprints[idx].h)) / totalArea
+                    share.coerceAtLeast(1)
+                }
+                capacities[idx] = cap
+                assigned += cap
             }
         }
 
-        val maxTicks = (BASE_TIME_TICKS - levelIndex * 300).coerceAtLeast(MIN_TIME_TICKS)
+        val trays = trayBlueprints.mapIndexed { idx, bp ->
+            val colorVal = palette[bp.colorSlot % colorCount]
+            SandTray(
+                id = "tray_${idx + 1}",
+                color = ColorId(colorVal),
+                col = bp.col,
+                row = bp.row,
+                widthCells = bp.w,
+                heightCells = bp.h,
+                capacity = capacities[idx],
+                axisLock = bp.lock,
+            )
+        }
+
+        val maxTicks = (BASE_TIME_TICKS - levelIndex * 240).coerceAtLeast(MIN_TIME_TICKS)
         return SandDropPuzzleState(
             levelIndex = levelIndex,
-            tankWidth = tankWidth,
-            tankHeight = tankHeight,
-            tankGrid = PixelGrid(tankWidth, tankHeight, pixels),
-            gridCols = gridCols,
-            gridRows = gridRows,
+            boardCols = boardCols,
+            boardRows = boardRows,
+            tanks = tanks,
             trays = trays,
             activeTrayId = null,
             remainingTicks = maxTicks,
@@ -375,11 +546,11 @@ class SandDropPuzzleController(
     }
 
     companion object {
-        const val DEFAULT_TANK_WIDTH = 96
-        const val DEFAULT_TANK_HEIGHT = 40
+        private const val GRAINS_PER_CELL = 16
         private const val SUBSTEPS_PER_TICK = 2
-        private const val MAX_POUR_PER_TRAY_PER_TICK = 14
-        private const val BASE_TIME_TICKS = 60 * 180 // 3:00 like Play Store screenshots
-        private const val MIN_TIME_TICKS = 60 * 90   // 1:30 floor
+        private const val MAX_POUR_PER_TRAY_PER_TICK = 18
+        private const val FUNNEL_LEEWAY_GRAINS = 3
+        private const val BASE_TIME_TICKS = 60 * 180
+        private const val MIN_TIME_TICKS = 60 * 90
     }
 }

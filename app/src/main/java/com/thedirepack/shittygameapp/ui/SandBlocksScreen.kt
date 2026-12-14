@@ -3,6 +3,8 @@ package com.thedirepack.shittygameapp.ui
 import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -67,7 +70,7 @@ fun SandBlocksScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFF2B1063), // Deep purple matching Play Store reference
+        containerColor = Color(0xFF2B1063),
         topBar = {
             ModeTopBar(
                 title = stringResource(R.string.mode_sand_blocks_title),
@@ -176,17 +179,15 @@ private fun DropPuzzleBoardView(
     onRestart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bitmap = remember(state.tankWidth, state.tankHeight) {
-        Bitmap.createBitmap(state.tankWidth, state.tankHeight, Bitmap.Config.ARGB_8888)
-    }
-    val argb = remember(state.tankWidth, state.tankHeight) { IntArray(state.tankWidth * state.tankHeight) }
+    // Reusable per-tank Bitmaps + IntArrays (zero allocations per frame).
+    val tankBitmaps = remember { mutableStateMapOf<String, Pair<Bitmap, IntArray>>() }
     val pctPaint = remember {
         Paint().apply {
             color = android.graphics.Color.WHITE
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
             isFakeBoldText = true
-            textSize = 30f
+            textSize = 28f
         }
     }
     val arrowPaint = remember {
@@ -195,14 +196,15 @@ private fun DropPuzzleBoardView(
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
             isFakeBoldText = true
-            textSize = 40f
+            textSize = 36f
         }
     }
 
-    val currentTrays by rememberUpdatedState(state.trays)
+    val latestState by rememberUpdatedState(state)
     var draggingTrayId by remember { mutableStateOf<String?>(null) }
-    var grabOffsetCol by remember { mutableFloatStateOf(0f) }
-    var grabOffsetRow by remember { mutableFloatStateOf(0f) }
+    // Continuous sub-cell fractional offset for buttery-smooth live finger tracking.
+    var dragVisualOffsetCol by remember { mutableFloatStateOf(0f) }
+    var dragVisualOffsetRow by remember { mutableFloatStateOf(0f) }
 
     Column(
         modifier = modifier,
@@ -218,100 +220,115 @@ private fun DropPuzzleBoardView(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(state.outcome, state.gridCols, state.gridRows) {
+                    .pointerInput(state.outcome, state.levelIndex) {
                         if (state.outcome != Outcome.RUNNING) return@pointerInput
-                        detectDragGestures(
-                            onDragStart = { offset ->
-                                val layout = computeBoardLayout(
-                                    size.width.toFloat(),
-                                    size.height.toFloat(),
-                                    state.gridCols,
-                                    state.gridRows,
-                                )
-                                val c = ((offset.x - layout.gridLeft) / layout.cellSize).toInt()
-                                val r = ((offset.y - layout.gridTop) / layout.cellSize).toInt()
-                                val hit = currentTrays.firstOrNull { !it.isFull && it.occupies(c, r) }
-                                if (hit != null) {
-                                    draggingTrayId = hit.id
-                                    grabOffsetCol = (offset.x - layout.gridLeft) / layout.cellSize - hit.col
-                                    grabOffsetRow = (offset.y - layout.gridTop) / layout.cellSize - hit.row
-                                    onSelectTray(hit.id)
+                        // awaitEachGesture + awaitFirstDown = instant grab with ZERO touch-slop delay!
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val st = latestState
+                            val layout = computeUnifiedBoardLayout(
+                                size.width.toFloat(),
+                                size.height.toFloat(),
+                                st.boardCols,
+                                st.boardRows,
+                            )
+                            val downColF = (down.position.x - layout.gridLeft) / layout.cellSize
+                            val downRowF = (down.position.y - layout.gridTop) / layout.cellSize
+                            val hit = st.trays.firstOrNull {
+                                !it.isFull && it.occupies(downColF.toInt(), downRowF.toInt())
+                            } ?: return@awaitEachGesture
+
+                            val trayId = hit.id
+                            val grabCol = downColF - hit.col
+                            val grabRow = downRowF - hit.row
+                            draggingTrayId = trayId
+                            dragVisualOffsetCol = 0f
+                            dragVisualOffsetRow = 0f
+                            onSelectTray(trayId)
+                            down.consume()
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
                                 }
-                            },
-                            onDrag = { change, _ ->
-                                val id = draggingTrayId ?: return@detectDragGestures
                                 change.consume()
-                                val layout = computeBoardLayout(
+
+                                val cur = latestState
+                                val curTray = cur.trays.firstOrNull { it.id == trayId && !it.isFull } ?: break
+                                val curLayout = computeUnifiedBoardLayout(
                                     size.width.toFloat(),
                                     size.height.toFloat(),
-                                    state.gridCols,
-                                    state.gridRows,
+                                    cur.boardCols,
+                                    cur.boardRows,
                                 )
-                                val rawCol = (change.position.x - layout.gridLeft) / layout.cellSize - grabOffsetCol
-                                val rawRow = (change.position.y - layout.gridTop) / layout.cellSize - grabOffsetRow
-                                onDragTrayToward(id, kotlin.math.round(rawCol).toInt(), kotlin.math.round(rawRow).toInt())
-                            },
-                            onDragEnd = {
-                                draggingTrayId = null
-                                onSelectTray(null)
-                            },
-                            onDragCancel = {
-                                draggingTrayId = null
-                                onSelectTray(null)
-                            },
-                        )
+                                val desiredColF = (change.position.x - curLayout.gridLeft) / curLayout.cellSize - grabCol
+                                val desiredRowF = (change.position.y - curLayout.gridTop) / curLayout.cellSize - grabRow
+
+                                // Snap logical cell whenever finger crosses midpoint of an open neighbor.
+                                val targetCol = kotlin.math.round(desiredColF).toInt()
+                                val targetRow = kotlin.math.round(desiredRowF).toInt()
+                                if (targetCol != curTray.col || targetRow != curTray.row) {
+                                    onDragTrayToward(trayId, targetCol, targetRow)
+                                }
+
+                                // Smooth continuous visual glide clamped within legal free neighbors.
+                                val afterTray = latestState.trays.firstOrNull { it.id == trayId && !it.isFull } ?: break
+                                val rawOffC = if (afterTray.axisLock == TrayAxisLock.VERTICAL) 0f else (desiredColF - afterTray.col)
+                                val rawOffR = if (afterTray.axisLock == TrayAxisLock.HORIZONTAL) 0f else (desiredRowF - afterTray.row)
+
+                                val canLeft = isCellFree(latestState, trayId, afterTray.col - 1, afterTray.row, afterTray.widthCells, afterTray.heightCells)
+                                val canRight = isCellFree(latestState, trayId, afterTray.col + 1, afterTray.row, afterTray.widthCells, afterTray.heightCells)
+                                val canUp = isCellFree(latestState, trayId, afterTray.col, afterTray.row - 1, afterTray.widthCells, afterTray.heightCells)
+                                val canDown = isCellFree(latestState, trayId, afterTray.col, afterTray.row + 1, afterTray.widthCells, afterTray.heightCells)
+
+                                dragVisualOffsetCol = rawOffC.coerceIn(
+                                    if (canLeft) -0.45f else 0f,
+                                    if (canRight) 0.45f else 0f,
+                                )
+                                dragVisualOffsetRow = rawOffR.coerceIn(
+                                    if (canUp) -0.45f else 0f,
+                                    if (canDown) 0.45f else 0f,
+                                )
+                            }
+
+                            draggingTrayId = null
+                            dragVisualOffsetCol = 0f
+                            dragVisualOffsetRow = 0f
+                            onSelectTray(null)
+                        }
                     },
             ) {
-                val layout = computeBoardLayout(size.width, size.height, state.gridCols, state.gridRows)
+                val layout = computeUnifiedBoardLayout(size.width, size.height, state.boardCols, state.boardRows)
 
-                // Outer lavender plastic board frame (matching Play Store shot_1.png).
+                // Outer lavender rounded board frame.
                 drawRoundRect(
                     color = Color(0xFFB3B8F2),
                     topLeft = Offset(layout.frameLeft, layout.frameTop),
                     size = Size(layout.frameW, layout.frameH),
-                    cornerRadius = CornerRadius(28f, 28f),
+                    cornerRadius = CornerRadius(26f, 26f),
                 )
                 drawRoundRect(
                     color = Color(0xFF7986CB),
                     topLeft = Offset(layout.frameLeft, layout.frameTop),
                     size = Size(layout.frameW, layout.frameH),
-                    cornerRadius = CornerRadius(28f, 28f),
+                    cornerRadius = CornerRadius(26f, 26f),
                     style = Stroke(width = 6f),
                 )
 
-                // 1. Compact Top Sand Tank window (Bitmap pixel buffer).
-                renderFineSandToBuffer(
-                    grid = state.tankGrid,
-                    walls = null,
-                    flashingIndices = emptySet(),
-                    flashOn = false,
-                    bgArgb = TANK_BG_ARGB,
-                    outArgb = argb,
-                )
-                bitmap.setPixels(argb, 0, state.tankWidth, 0, 0, state.tankWidth, state.tankHeight)
-
-                drawImage(
-                    image = bitmap.asImageBitmap(),
-                    dstOffset = IntOffset(layout.gridLeft.toInt(), layout.tankTop.toInt()),
-                    dstSize = IntSize(layout.gridW.toInt().coerceAtLeast(1), layout.tankH.toInt().coerceAtLeast(1)),
-                    filterQuality = FilterQuality.None,
-                )
-                drawRect(
-                    color = Color(0xFF9FA8DA),
-                    topLeft = Offset(layout.gridLeft, layout.tankTop),
-                    size = Size(layout.gridW, layout.tankH),
-                    style = Stroke(width = 5f),
-                )
-
-                // 2. Dark-indigo 2D tiled grid directly beneath the sand tank.
+                // 1. Dark-indigo 2D tiled grid across the unified board.
                 drawRect(
                     color = Color(0xFF191242),
                     topLeft = Offset(layout.gridLeft, layout.gridTop),
                     size = Size(layout.gridW, layout.gridH),
                 )
-                val tilePad = 3f
-                for (r in 0 until state.gridRows) {
-                    for (c in 0 until state.gridCols) {
+                val tilePad = 2.5f
+                for (r in 0 until state.boardRows) {
+                    for (c in 0 until state.boardCols) {
                         val tx = layout.gridLeft + c * layout.cellSize + tilePad
                         val ty = layout.gridTop + r * layout.cellSize + tilePad
                         val ts = layout.cellSize - tilePad * 2f
@@ -324,17 +341,50 @@ private fun DropPuzzleBoardView(
                     }
                 }
 
-                // 3. Glossy 3D-beveled hollow colored trays on the 2D grid.
-                for (tray in state.trays) {
+                // 2. Render each embedded fine-sand tank directly from its flat IntArray.
+                for (tank in state.tanks) {
+                    val key = "${tank.id}_${tank.grainWidth}x${tank.grainHeight}"
+                    val (bmp, argb) = tankBitmaps.getOrPut(key) {
+                        Bitmap.createBitmap(tank.grainWidth, tank.grainHeight, Bitmap.Config.ARGB_8888) to
+                            IntArray(tank.grainWidth * tank.grainHeight)
+                    }
+                    renderIntArraySand(tank.grains, tank.grainWidth, tank.grainHeight, TANK_BG_ARGB, argb)
+                    bmp.setPixels(argb, 0, tank.grainWidth, 0, 0, tank.grainWidth, tank.grainHeight)
+
+                    val tl = layout.gridLeft + tank.gridCol * layout.cellSize
+                    val tt = layout.gridTop + tank.gridRow * layout.cellSize
+                    val tw = tank.gridColsSpan * layout.cellSize
+                    val th = tank.gridRowsSpan * layout.cellSize
+
+                    drawImage(
+                        image = bmp.asImageBitmap(),
+                        dstOffset = IntOffset(tl.toInt(), tt.toInt()),
+                        dstSize = IntSize(tw.toInt().coerceAtLeast(1), th.toInt().coerceAtLeast(1)),
+                        filterQuality = FilterQuality.None,
+                    )
+                    drawRect(
+                        color = Color(0xFFB3B8F2),
+                        topLeft = Offset(tl, tt),
+                        size = Size(tw, th),
+                        style = Stroke(width = 6f),
+                    )
+                }
+
+                // 3. Render 3D-beveled hollow colored trays (dragged tray drawn last on top).
+                val orderedTrays = state.trays.sortedBy { if (it.id == draggingTrayId) 1 else 0 }
+                for (tray in orderedTrays) {
                     if (tray.isFull) continue
-                    val left = layout.gridLeft + tray.col * layout.cellSize + 3f
-                    val top = layout.gridTop + tray.row * layout.cellSize + 3f
+                    val isDragging = tray.id == draggingTrayId
+                    val drawCol = tray.col + if (isDragging) dragVisualOffsetCol else 0f
+                    val drawRow = tray.row + if (isDragging) dragVisualOffsetRow else 0f
+
+                    val left = layout.gridLeft + drawCol * layout.cellSize + 3f
+                    val top = layout.gridTop + drawRow * layout.cellSize + 3f
                     val tw = tray.widthCells * layout.cellSize - 6f
                     val th = tray.heightCells * layout.cellSize - 6f
                     val rimColor = ArtPalette.colorFor(tray.color)
                     val hiColor = ArtPalette.highlightForIndex(tray.color.value)
-                    val isDragging = tray.id == state.activeTrayId
-                    val rim = (layout.cellSize * 0.14f).coerceIn(10f, 18f)
+                    val rim = (layout.cellSize * 0.14f).coerceIn(8f, 16f)
 
                     // Outer colored bevel.
                     drawRoundRect(
@@ -349,19 +399,13 @@ private fun DropPuzzleBoardView(
                     val inW = (tw - rim * 2f).coerceAtLeast(4f)
                     val inH = (th - rim * 2f).coerceAtLeast(4f)
                     drawRoundRect(
-                        color = rimColor.copy(alpha = 0.35f),
-                        topLeft = Offset(inLeft, inTop),
-                        size = Size(inW, inH),
-                        cornerRadius = CornerRadius(8f, 8f),
-                    )
-                    drawRoundRect(
-                        color = Color.Black.copy(alpha = 0.45f),
+                        color = Color.Black.copy(alpha = 0.50f),
                         topLeft = Offset(inLeft, inTop),
                         size = Size(inW, inH),
                         cornerRadius = CornerRadius(8f, 8f),
                     )
 
-                    // Filled sand inside the tray cavity.
+                    // Rising textured sand fill inside tray cavity.
                     val fillH = inH * tray.fillFraction
                     if (fillH > 1f) {
                         drawRoundRect(
@@ -370,20 +414,21 @@ private fun DropPuzzleBoardView(
                             size = Size(inW, fillH),
                             cornerRadius = CornerRadius(6f, 6f),
                         )
-                        // Subtle sparkling sand surface dots inside filled region.
-                        val dots = ((tray.fillFraction * 18).toInt()).coerceAtLeast(3)
+                        val dots = ((tray.fillFraction * 16).toInt()).coerceAtLeast(3)
                         for (d in 0 until dots) {
-                            val dx = ((d * 37 + state.stepCount * 3) % 100) / 100f
+                            val dx = ((d * 37 + state.stepCount * 2) % 100) / 100f
                             val dy = ((d * 53) % 100) / 100f
                             drawRect(
                                 color = hiColor.copy(alpha = 0.55f),
-                                topLeft = Offset(inLeft + dx * (inW - 6f), inTop + inH - fillH + dy * (fillH - 4f).coerceAtLeast(1f)),
-                                size = Size(5f, 5f),
+                                topLeft = Offset(
+                                    inLeft + dx * (inW - 5f).coerceAtLeast(1f),
+                                    inTop + inH - fillH + dy * (fillH - 4f).coerceAtLeast(1f),
+                                ),
+                                size = Size(4.5f, 4.5f),
                             )
                         }
                     }
 
-                    // Active drag white outline.
                     if (isDragging) {
                         drawRoundRect(
                             color = Color.White,
@@ -394,7 +439,6 @@ private fun DropPuzzleBoardView(
                         )
                     }
 
-                    // Axis-lock indicator (↔ or ↕).
                     if (tray.axisLock != TrayAxisLock.FREE) {
                         val symbol = if (tray.axisLock == TrayAxisLock.HORIZONTAL) "↔" else "↕"
                         drawContext.canvas.nativeCanvas.drawText(
@@ -405,16 +449,16 @@ private fun DropPuzzleBoardView(
                         )
                     }
 
-                    // Crisp bottom-right percentage pill badge (matching Play Store shot_1.png!).
-                    val badgeW = 72f
-                    val badgeH = 34f
-                    val bx = left + tw - badgeW - 6f
-                    val by = top + th - badgeH - 6f
+                    // Compact bottom-right % pill badge scaled to tray size.
+                    val badgeW = minOf(68f, tw - 10f).coerceAtLeast(44f)
+                    val badgeH = 30f
+                    val bx = left + tw - badgeW - 5f
+                    val by = top + th - badgeH - 5f
                     drawRoundRect(
-                        color = Color.Black.copy(alpha = 0.50f),
+                        color = Color.Black.copy(alpha = 0.55f),
                         topLeft = Offset(bx, by),
                         size = Size(badgeW, badgeH),
-                        cornerRadius = CornerRadius(10f, 10f),
+                        cornerRadius = CornerRadius(9f, 9f),
                     )
                     drawContext.canvas.nativeCanvas.drawText(
                         "${(tray.fillFraction * 100).toInt()}%",
@@ -423,16 +467,15 @@ private fun DropPuzzleBoardView(
                         pctPaint,
                     )
 
-                    // Live pouring sand stream cascading from tank into tray!
+                    // Live pouring sand spray cascading into tray!
                     if (tray.pouringNow) {
                         for (p in 0 until 14) {
                             val px = inLeft + (((p * 29 + state.stepCount * 7) % 100) / 100f) * inW
-                            val py = layout.tankTop + layout.tankH - 6f +
-                                (((p * 19 + state.stepCount * 11) % 100) / 100f) * (inH * 0.85f)
+                            val py = top - 6f + (((p * 19 + state.stepCount * 11) % 100) / 100f) * (th * 0.85f)
                             drawRect(
                                 color = if (p % 2 == 0) rimColor else hiColor,
                                 topLeft = Offset(px, py),
-                                size = Size(8f, 8f),
+                                size = Size(7f, 7f),
                             )
                         }
                     }
@@ -448,51 +491,68 @@ private fun DropPuzzleBoardView(
     }
 }
 
-private data class BoardLayout(
+private fun isCellFree(
+    state: SandDropPuzzleState,
+    movingId: String,
+    col: Int,
+    row: Int,
+    w: Int,
+    h: Int,
+): Boolean {
+    if (col < 0 || row < 0 || col + w > state.boardCols || row + h > state.boardRows) return false
+    for (tank in state.tanks) {
+        if (col < tank.gridCol + tank.gridColsSpan && col + w > tank.gridCol &&
+            row < tank.gridRow + tank.gridRowsSpan && row + h > tank.gridRow
+        ) {
+            return false
+        }
+    }
+    for (other in state.trays) {
+        if (other.id == movingId || other.isFull) continue
+        if (col < other.col + other.widthCells && col + w > other.col &&
+            row < other.row + other.heightCells && row + h > other.row
+        ) {
+            return false
+        }
+    }
+    return true
+}
+
+private data class UnifiedBoardLayout(
     val frameLeft: Float,
     val frameTop: Float,
     val frameW: Float,
     val frameH: Float,
     val gridLeft: Float,
-    val tankTop: Float,
-    val tankH: Float,
     val gridTop: Float,
     val gridW: Float,
     val gridH: Float,
     val cellSize: Float,
 )
 
-private fun computeBoardLayout(
+private fun computeUnifiedBoardLayout(
     canvasW: Float,
     canvasH: Float,
-    gridCols: Int,
-    gridRows: Int,
-): BoardLayout {
-    val framePad = 18f
-    val tankGap = 14f
-    val tankRowsRatio = 2.35f // Compact tank height ~2.35 grid cells (matches shot_1.png!)
-    val totalVertCells = gridRows + tankRowsRatio
-    val maxCellW = (canvasW - framePad * 2f) / gridCols.toFloat()
-    val maxCellH = (canvasH - framePad * 2f - tankGap) / totalVertCells
+    boardCols: Int,
+    boardRows: Int,
+): UnifiedBoardLayout {
+    val framePad = 16f
+    val maxCellW = (canvasW - framePad * 2f) / boardCols.toFloat()
+    val maxCellH = (canvasH - framePad * 2f) / boardRows.toFloat()
     val cellSize = minOf(maxCellW, maxCellH).coerceAtLeast(16f)
-
-    val gridW = cellSize * gridCols
-    val tankH = cellSize * tankRowsRatio
-    val gridH = cellSize * gridRows
+    val gridW = cellSize * boardCols
+    val gridH = cellSize * boardRows
     val frameW = gridW + framePad * 2f
-    val frameH = tankH + tankGap + gridH + framePad * 2f
+    val frameH = gridH + framePad * 2f
     val frameLeft = (canvasW - frameW) / 2f
     val frameTop = (canvasH - frameH) / 2f
-
-    return BoardLayout(
+    return UnifiedBoardLayout(
         frameLeft = frameLeft,
         frameTop = frameTop,
         frameW = frameW,
         frameH = frameH,
         gridLeft = frameLeft + framePad,
-        tankTop = frameTop + framePad,
-        tankH = tankH,
-        gridTop = frameTop + framePad + tankH + tankGap,
+        gridTop = frameTop + framePad,
         gridW = gridW,
         gridH = gridH,
         cellSize = cellSize,
@@ -565,9 +625,8 @@ private fun EndlessSandView(
                     },
             ) {
                 val flashOn = state.flashingIndices.isNotEmpty() && (state.flashTicksRemaining % 2 == 1)
-                renderFineSandToBuffer(
+                renderPixelGridSand(
                     grid = state.grid,
-                    walls = null,
                     flashingIndices = state.flashingIndices,
                     flashOn = flashOn,
                     bgArgb = BG_ARGB,
@@ -633,12 +692,31 @@ private fun EndlessSandView(
 
 private const val BG_ARGB: Int = 0xFF0E1320.toInt()
 private const val TANK_BG_ARGB: Int = 0xFF4F4B7A.toInt()
-private const val WALL_ARGB: Int = 0xFF455A64.toInt()
 private const val FLASH_ARGB: Int = 0xFFFFFFFF.toInt()
 
-private fun renderFineSandToBuffer(
+private fun renderIntArraySand(
+    grains: IntArray,
+    w: Int,
+    h: Int,
+    bgArgb: Int,
+    outArgb: IntArray,
+) {
+    for (row in 0 until h) {
+        val rowOff = row * w
+        for (col in 0 until w) {
+            val idx = rowOff + col
+            val c = grains[idx]
+            outArgb[idx] = if (c == 0) {
+                bgArgb
+            } else {
+                grainTint(ArtPalette.colorForIndex(c).toArgb(), row, col)
+            }
+        }
+    }
+}
+
+private fun renderPixelGridSand(
     grid: PixelGrid,
-    walls: BooleanArray?,
     flashingIndices: Set<Int>,
     flashOn: Boolean,
     bgArgb: Int,
@@ -651,17 +729,11 @@ private fun renderFineSandToBuffer(
         val rowOff = row * w
         for (col in 0 until w) {
             val idx = rowOff + col
-            if (walls != null && walls[idx]) {
-                outArgb[idx] = WALL_ARGB
-                continue
-            }
             val c = pixels[idx]
-            if (c == null) {
-                outArgb[idx] = bgArgb
-            } else if (flashOn && idx in flashingIndices) {
-                outArgb[idx] = FLASH_ARGB
-            } else {
-                outArgb[idx] = grainTint(ArtPalette.colorFor(c).toArgb(), row, col)
+            outArgb[idx] = when {
+                c == null -> bgArgb
+                flashOn && idx in flashingIndices -> FLASH_ARGB
+                else -> grainTint(ArtPalette.colorFor(c).toArgb(), row, col)
             }
         }
     }
