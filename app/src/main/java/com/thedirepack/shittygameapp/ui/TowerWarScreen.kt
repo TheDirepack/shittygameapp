@@ -164,6 +164,12 @@ fun TowerWarScreen(
                                     } else {
                                         val prev = slashEnd ?: change.position
                                         slashEnd = change.position
+                                        val origin = slashStart ?: change.position
+                                        val slashDist = kotlin.math.hypot(
+                                            (change.position.x - origin.x).toDouble(),
+                                            (change.position.y - origin.y).toDouble(),
+                                        )
+                                        if (slashDist < 36.0) continue
                                         // Swipe-to-cut active Player links via shared SegmentIntersections!
                                         val seg = LineSegment(
                                             prev.x.toDouble(),

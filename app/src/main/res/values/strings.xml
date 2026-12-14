@@ -29,6 +29,8 @@
     <string name="mode_connect_pairs_desc">Link matching neon dots with non-crossing pipes to fill every tile.</string>
     <string name="mode_block_exit_title">Block Exit</string>
     <string name="mode_block_exit_desc">Slide colored blocks around obstacles and out through matching gates.</string>
+    <string name="mode_arrow_escape_title">Arrow Escape</string>
+    <string name="mode_arrow_escape_desc">Tap unblocked directional arrows in order to clear the maze.</string>
     <string name="mode_merge_drop_title">Merge Drop</string>
     <string name="mode_merge_drop_desc">Swipe tiles on a 4x4 grid to merge matching values.</string>
 

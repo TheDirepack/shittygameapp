@@ -16,21 +16,27 @@ import kotlinx.coroutines.launch
 data class SandtrixUiState(
     val runIndex: Int,
     val state: SandBlocksState,
+    val bestScore: Long,
+    val speedLevel: Int,
 )
 
 /** Dedicated ViewModel for **Sandtrix** (endless fine-grained falling-sand tetrominoes). */
 class SandtrixViewModel(application: Application) : AndroidViewModel(application) {
+    private val progressStore = HubProgressStore(application)
     private var runIndex = 0
+    private var bestScore = progressStore.load(PlayableMode.SANDTRIX.id).bestScore
     private var controller = createController(BASE_SEED)
     private var inBackground = true
 
-    private val _uiState = MutableStateFlow(SandtrixUiState(runIndex, controller.state))
+    private val _uiState = MutableStateFlow(buildUiState())
     val uiState: StateFlow<SandtrixUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
             while (isActive) {
-                delay(STEP_INTERVAL_MS)
+                val speedLevel = currentSpeedLevel()
+                val stepMs = (BASE_STEP_MS - (speedLevel - 1) * 1L).coerceAtLeast(MIN_STEP_MS)
+                delay(stepMs)
                 if (!inBackground && controller.state.outcome == Outcome.RUNNING) {
                     controller.step()
                     publish()
@@ -70,6 +76,8 @@ class SandtrixViewModel(application: Application) : AndroidViewModel(application
         if (background) controller.setSoftDrop(false)
     }
 
+    private fun currentSpeedLevel(): Int = 1 + (controller.state.linesCleared / 4)
+
     private fun createController(seed: Long): SandBlocksController =
         SandBlocksController(
             seed = seed,
@@ -79,12 +87,27 @@ class SandtrixViewModel(application: Application) : AndroidViewModel(application
             grainScale = 10,
         )
 
+    private fun buildUiState(): SandtrixUiState {
+        val st = controller.state
+        val scoreLong = st.score.toLong()
+        if (scoreLong > bestScore) {
+            bestScore = progressStore.recordBestScore(PlayableMode.SANDTRIX.id, scoreLong)
+        }
+        return SandtrixUiState(
+            runIndex = runIndex,
+            state = st,
+            bestScore = bestScore,
+            speedLevel = currentSpeedLevel(),
+        )
+    }
+
     private fun publish() {
-        _uiState.value = SandtrixUiState(runIndex, controller.state)
+        _uiState.value = buildUiState()
     }
 
     private companion object {
         const val BASE_SEED = 0x5A4D7123L
-        const val STEP_INTERVAL_MS = 16L
+        const val BASE_STEP_MS = 18L
+        const val MIN_STEP_MS = 9L
     }
 }

@@ -1,7 +1,6 @@
 package com.thedirepack.shittygameapp.game
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
@@ -26,10 +25,10 @@ data class ConnectPairsUiState(
 }
 
 class ConnectPairsViewModel(application: Application) : AndroidViewModel(application) {
-    private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
     private val binding = GameBinding(ConnectPairsMode(), ConnectPairsGenerator())
-    private var levelIndex: Int = prefs.getInt(KEY_LEVEL, 0).coerceAtLeast(0)
+    private var levelIndex: Int = progressStore.load(PlayableMode.CONNECT_PAIRS.id).currentLevel
     private var session: ModeSession<ConnectPairsState, ConnectPairsAction, ConnectPairsChange> =
         factory.create(binding, levelIndex)
 
@@ -81,8 +80,9 @@ class ConnectPairsViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun nextLevel() {
+        progressStore.recordWin(PlayableMode.CONNECT_PAIRS.id, levelIndex)
         levelIndex += 1
-        prefs.edit().putInt(KEY_LEVEL, levelIndex).apply()
+        progressStore.saveCurrentLevel(PlayableMode.CONNECT_PAIRS.id, levelIndex)
         session = factory.create(binding, levelIndex)
         publish()
     }
@@ -110,9 +110,7 @@ class ConnectPairsViewModel(application: Application) : AndroidViewModel(applica
         )
     }
 
-    companion object {
-        const val PREFS_NAME = "connect_pairs_progress"
-        const val KEY_LEVEL = "level_index"
-        private const val BASE_SEED = 50_100L
+    private companion object {
+        const val BASE_SEED = 50_100L
     }
 }

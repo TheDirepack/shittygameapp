@@ -16,6 +16,7 @@ enum class PlayableMode(
     TOWER_WAR("tower_war", R.string.mode_tower_war_title, R.string.mode_tower_war_desc),
     CONNECT_PAIRS("connect_pairs", R.string.mode_connect_pairs_title, R.string.mode_connect_pairs_desc),
     BLOCK_EXIT("block_exit", R.string.mode_block_exit_title, R.string.mode_block_exit_desc),
+    ARROW_ESCAPE("arrow_escape", R.string.mode_arrow_escape_title, R.string.mode_arrow_escape_desc),
     ROPE_RELEASE("rope_release", R.string.mode_rope_release_title, R.string.mode_rope_release_desc),
     COLLECT_RUN("collect_run", R.string.mode_collect_run_title, R.string.mode_collect_run_desc),
     CROWD_LANES("crowd_lanes", R.string.mode_crowd_lanes_title, R.string.mode_crowd_lanes_desc),

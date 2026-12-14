@@ -32,12 +32,15 @@ data class TowerWarUiState(
 
 /** ViewModel for off-grid **Tower War** backed by `NodeCaptureMode` + `NodeCaptureGenerator`. */
 class TowerWarViewModel(application: Application) : AndroidViewModel(application) {
+    private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
     private val binding = GameBinding(NodeCaptureMode(), NodeCaptureGenerator())
 
+    private var initialLevel = progressStore.load(PlayableMode.TOWER_WAR.id).currentLevel
     private var session: ModeSession<NodeCaptureState, NodeCaptureAction, NodeCaptureChange> =
-        factory.create(binding, 0)
-    private var positions: List<TowerNodePos> = layoutNodesOffGrid(session.controller.state, 0)
+        factory.create(binding, initialLevel)
+    private var positions: List<TowerNodePos> = layoutNodesOffGrid(session.controller.state, initialLevel)
+    private var winRecordedForLevel = false
     private var inBackground = true
     private var elapsedInTickMs = 0L
 
@@ -53,6 +56,10 @@ class TowerWarViewModel(application: Application) : AndroidViewModel(application
                     if (elapsedInTickMs >= LOGICAL_TICK_MS) {
                         elapsedInTickMs -= LOGICAL_TICK_MS
                         session.controller.step()
+                        if (session.controller.state.outcome == Outcome.WON && !winRecordedForLevel) {
+                            winRecordedForLevel = true
+                            progressStore.recordWin(PlayableMode.TOWER_WAR.id, session.level.levelIndex)
+                        }
                     }
                     _uiState.value = buildUiState((elapsedInTickMs.toFloat() / LOGICAL_TICK_MS).coerceIn(0f, 1f))
                 }
@@ -77,7 +84,9 @@ class TowerWarViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun nextLevel() {
-        startLevel(session.level.levelIndex + 1)
+        val next = session.level.levelIndex + 1
+        progressStore.saveCurrentLevel(PlayableMode.TOWER_WAR.id, next)
+        startLevel(next)
     }
 
     fun setInBackground(background: Boolean) {
@@ -85,6 +94,7 @@ class TowerWarViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun startLevel(levelIndex: Int) {
+        winRecordedForLevel = false
         session = factory.create(binding, levelIndex)
         positions = layoutNodesOffGrid(session.controller.state, levelIndex)
         elapsedInTickMs = 0L

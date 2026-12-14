@@ -90,13 +90,13 @@ fun SandtrixScreen(
             ) {
                 Column {
                     Text(
-                        text = stringResource(R.string.sand_score, state.score),
+                        text = "${stringResource(R.string.sand_score, state.score)}  •  Best: ${uiState.bestScore}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
                     Text(
-                        text = stringResource(R.string.sand_clears, state.linesCleared),
+                        text = "${stringResource(R.string.sand_clears, state.linesCleared)}  •  Speed Lv ${uiState.speedLevel}",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFB0BEC5),
                     )

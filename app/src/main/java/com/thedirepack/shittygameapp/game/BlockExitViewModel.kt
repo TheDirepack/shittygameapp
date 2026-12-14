@@ -1,7 +1,6 @@
 package com.thedirepack.shittygameapp.game
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
@@ -26,10 +25,10 @@ data class BlockExitUiState(
 }
 
 class BlockExitViewModel(application: Application) : AndroidViewModel(application) {
-    private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
     private val binding = GameBinding(BlockExitMode(), BlockExitGenerator())
-    private var levelIndex: Int = prefs.getInt(KEY_LEVEL, 0).coerceAtLeast(0)
+    private var levelIndex: Int = progressStore.load(PlayableMode.BLOCK_EXIT.id).currentLevel
     private var session: ModeSession<BlockExitState, BlockExitAction, BlockExitChange> =
         factory.create(binding, levelIndex)
 
@@ -57,8 +56,9 @@ class BlockExitViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun nextLevel() {
+        progressStore.recordWin(PlayableMode.BLOCK_EXIT.id, levelIndex)
         levelIndex += 1
-        prefs.edit().putInt(KEY_LEVEL, levelIndex).apply()
+        progressStore.saveCurrentLevel(PlayableMode.BLOCK_EXIT.id, levelIndex)
         session = factory.create(binding, levelIndex)
         publish()
     }
@@ -76,9 +76,7 @@ class BlockExitViewModel(application: Application) : AndroidViewModel(applicatio
         )
     }
 
-    companion object {
-        const val PREFS_NAME = "block_exit_progress"
-        const val KEY_LEVEL = "level_index"
-        private const val BASE_SEED = 60_200L
+    private companion object {
+        const val BASE_SEED = 60_200L
     }
 }

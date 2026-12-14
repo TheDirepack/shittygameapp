@@ -20,8 +20,10 @@ data class SandBlocksUiState(
 
 /** ViewModel for Rollic-style **Sand Blocks** (2D sliding-tray + multi-tank drop puzzle). */
 class SandBlocksViewModel(application: Application) : AndroidViewModel(application) {
-    private var levelIndex = 0
-    private var dropController = SandDropPuzzleController(seed = BASE_SEED, levelIndex = 0)
+    private val progressStore = HubProgressStore(application)
+    private var levelIndex = progressStore.load(PlayableMode.SAND_BLOCKS.id).currentLevel
+    private var dropController = SandDropPuzzleController(seed = BASE_SEED, levelIndex = levelIndex)
+    private var winRecordedForLevel = false
     private var inBackground = true
 
     private val _uiState = MutableStateFlow(SandBlocksUiState(levelIndex, dropController.state))
@@ -33,6 +35,10 @@ class SandBlocksViewModel(application: Application) : AndroidViewModel(applicati
                 delay(STEP_INTERVAL_MS)
                 if (!inBackground && dropController.state.outcome == Outcome.RUNNING) {
                     dropController.step()
+                    if (dropController.state.outcome == Outcome.WON && !winRecordedForLevel) {
+                        winRecordedForLevel = true
+                        progressStore.recordWin(PlayableMode.SAND_BLOCKS.id, levelIndex)
+                    }
                     publish()
                 }
             }
@@ -50,12 +56,15 @@ class SandBlocksViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun restartLevel() {
+        winRecordedForLevel = false
         dropController = SandDropPuzzleController(seed = BASE_SEED, levelIndex = levelIndex)
         publish()
     }
 
     fun nextLevel() {
         levelIndex++
+        winRecordedForLevel = false
+        progressStore.saveCurrentLevel(PlayableMode.SAND_BLOCKS.id, levelIndex)
         dropController = SandDropPuzzleController(seed = BASE_SEED, levelIndex = levelIndex)
         publish()
     }

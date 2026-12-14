@@ -34,6 +34,7 @@ data class StackSortUiState(
 
 class StackSortViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ModeSnapshotStore(application)
+    private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
     private val binding = GameBinding(StackSortMode, StackSortChallengeGenerator())
 
@@ -98,7 +99,10 @@ class StackSortViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun nextLevel() {
-        startLevel(session.level.levelIndex + 1)
+        val currentLevel = session.level.levelIndex
+        progressStore.recordWin(PlayableMode.STACK_SORT.id, currentLevel)
+        progressStore.saveCurrentLevel(PlayableMode.STACK_SORT.id, currentLevel + 1)
+        startLevel(currentLevel + 1)
     }
 
     private fun startLevel(levelIndex: Int) {

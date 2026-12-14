@@ -75,11 +75,18 @@ fun MergeDropScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.merge_score, state.score),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
+                Column {
+                    Text(
+                        text = stringResource(R.string.merge_score, state.score),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Best: ${uiState.bestScore}  •  Moves: ${uiState.moves}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     text = stringResource(R.string.merge_best_tile, uiState.maxTile),
                     style = MaterialTheme.typography.titleMedium,

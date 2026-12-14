@@ -18,17 +18,22 @@ import kotlinx.coroutines.flow.asStateFlow
 data class MergeDropUiState(
     val levelIndex: Int,
     val state: MergeDropState,
+    val bestScore: Long,
+    val moves: Int,
 ) {
     val maxTile: Int get() = state.board.items.maxOfOrNull { it.value } ?: 0
 }
 
 class MergeDropViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ModeSnapshotStore(application)
+    private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
     private val binding = GameBinding(MergeDropMode(), MergeDropGenerator())
 
     private var session: ModeSession<MergeDropState, MergeDropAction, MergeDropChange> =
         restoreOrStart()
+    private var bestScore: Long = progressStore.load(PlayableMode.MERGE_DROP.id).bestScore
+    private var moves: Int = 0
 
     private val _uiState = MutableStateFlow(buildUiState())
     val uiState: StateFlow<MergeDropUiState> = _uiState.asStateFlow()
@@ -39,6 +44,7 @@ class MergeDropViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun slide(direction: DropDirection) {
         if (session.controller.dispatch(MergeDropAction.Slide(direction)).accepted) {
+            moves++
             publish()
             saveSnapshot()
         }
@@ -46,16 +52,19 @@ class MergeDropViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun undo() {
         if (session.controller.dispatch(MergeDropAction.Undo).accepted) {
+            moves = (moves - 1).coerceAtLeast(0)
             publish()
             saveSnapshot()
         }
     }
 
     fun restartLevel() {
+        moves = 0
         startLevel(session.level.levelIndex)
     }
 
     fun nextBoard() {
+        moves = 0
         startLevel(session.level.levelIndex + 1)
     }
 
@@ -75,11 +84,19 @@ class MergeDropViewModel(application: Application) : AndroidViewModel(applicatio
         return factory.create(binding, 0)
     }
 
-    private fun buildUiState(): MergeDropUiState =
-        MergeDropUiState(
+    private fun buildUiState(): MergeDropUiState {
+        val st = session.controller.state
+        val scoreLong = st.score.toLong()
+        if (scoreLong > bestScore) {
+            bestScore = progressStore.recordBestScore(PlayableMode.MERGE_DROP.id, scoreLong)
+        }
+        return MergeDropUiState(
             levelIndex = session.level.levelIndex,
-            state = session.controller.state,
+            state = st,
+            bestScore = bestScore,
+            moves = moves,
         )
+    }
 
     private fun publish() {
         _uiState.value = buildUiState()

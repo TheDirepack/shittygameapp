@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.thedirepack.shittygameapp.ui.AntArtScreen
+import com.thedirepack.shittygameapp.ui.ArrowEscapeScreen
 import com.thedirepack.shittygameapp.ui.BlockExitScreen
 import com.thedirepack.shittygameapp.ui.CollectRunScreen
 import com.thedirepack.shittygameapp.ui.ConnectPairsScreen
@@ -138,6 +139,7 @@ object AppGameRegistry {
             category = GameCategory.PHYSICS,
             accentColor = Color(0xFFFF7043),
             vmClass = SandtrixViewModel::class.java,
+            scoreBasedBadge = true,
             onBackgroundChanged = { vm, inBg -> vm.setInBackground(inBg) },
             render = { vm, onBack -> SandtrixScreen(viewModel = vm, onBack = onBack) },
             previewDrawer = {
@@ -194,11 +196,6 @@ object AppGameRegistry {
             category = GameCategory.PUZZLE,
             accentColor = Color(0xFF29B6F6),
             vmClass = ConnectPairsViewModel::class.java,
-            badgeProvider = { ctx ->
-                val lv = ctx.getSharedPreferences(ConnectPairsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
-                    .getInt(ConnectPairsViewModel.KEY_LEVEL, 0)
-                if (lv > 0) "Lv ${lv + 1}" else null
-            },
             render = { vm, onBack -> ConnectPairsScreen(viewModel = vm, onBack = onBack) },
             previewDrawer = {
                 val w = size.width
@@ -228,11 +225,6 @@ object AppGameRegistry {
             category = GameCategory.PUZZLE,
             accentColor = Color(0xFFFFCA28),
             vmClass = BlockExitViewModel::class.java,
-            badgeProvider = { ctx ->
-                val lv = ctx.getSharedPreferences(BlockExitViewModel.PREFS_NAME, Context.MODE_PRIVATE)
-                    .getInt(BlockExitViewModel.KEY_LEVEL, 0)
-                if (lv > 0) "Lv ${lv + 1}" else null
-            },
             render = { vm, onBack -> BlockExitScreen(viewModel = vm, onBack = onBack) },
             previewDrawer = {
                 val w = size.width
@@ -246,6 +238,22 @@ object AppGameRegistry {
                 drawRoundRect(Color(0xFFEF5350), Offset(w * 0.22f, h * 0.36f), Size(w * 0.34f, h * 0.18f), CornerRadius(8f, 8f))
                 drawRoundRect(Color(0xFF42A5F5), Offset(w * 0.38f, h * 0.58f), Size(w * 0.20f, h * 0.22f), CornerRadius(8f, 8f))
                 drawRoundRect(Color(0xFF607D8B), Offset(w * 0.60f, h * 0.22f), Size(w * 0.18f, h * 0.34f), CornerRadius(8f, 8f))
+            },
+        ),
+        SimpleGamePlugin(
+            mode = PlayableMode.ARROW_ESCAPE,
+            category = GameCategory.PUZZLE,
+            accentColor = Color(0xFF26A69A),
+            vmClass = ArrowEscapeViewModel::class.java,
+            render = { vm, onBack -> ArrowEscapeScreen(viewModel = vm, onBack = onBack) },
+            previewDrawer = {
+                val w = size.width
+                val h = size.height
+                drawRect(Color(0xFF141B29))
+                drawRoundRect(Color(0xFF26A69A), Offset(w * 0.18f, h * 0.18f), Size(w * 0.24f, h * 0.44f), CornerRadius(10f, 10f))
+                drawRoundRect(Color(0xFF42A5F5), Offset(w * 0.46f, h * 0.24f), Size(w * 0.36f, h * 0.22f), CornerRadius(10f, 10f))
+                drawRoundRect(Color(0xFFFFA726), Offset(w * 0.46f, h * 0.52f), Size(w * 0.24f, h * 0.32f), CornerRadius(10f, 10f))
+                drawRoundRect(Color(0xFFAB47BC), Offset(w * 0.16f, h * 0.66f), Size(w * 0.26f, h * 0.18f), CornerRadius(10f, 10f))
             },
         ),
         SimpleGamePlugin(
@@ -315,6 +323,7 @@ object AppGameRegistry {
             category = GameCategory.STRATEGY,
             accentColor = Color(0xFFEDCF72),
             vmClass = MergeDropViewModel::class.java,
+            scoreBasedBadge = true,
             render = { vm, onBack -> MergeDropScreen(viewModel = vm, onBack = onBack) },
             previewDrawer = {
                 val w = size.width
@@ -356,8 +365,8 @@ private class SimpleGamePlugin<VM : ViewModel>(
     override val category: GameCategory,
     override val accentColor: Color,
     private val vmClass: Class<VM>,
+    private val scoreBasedBadge: Boolean = false,
     private val onBackgroundChanged: ((VM, Boolean) -> Unit)? = null,
-    private val badgeProvider: ((Context) -> String?)? = null,
     private val previewDrawer: DrawScope.() -> Unit,
     private val render: @Composable (VM, () -> Unit) -> Unit,
 ) : AppGamePlugin {
@@ -366,7 +375,15 @@ private class SimpleGamePlugin<VM : ViewModel>(
         scope.previewDrawer()
     }
 
-    override fun progressBadge(context: Context): String? = badgeProvider?.invoke(context)
+    override fun progressBadge(context: Context): String? {
+        val progress = HubProgressStore(context).load(mode.id)
+        return if (scoreBasedBadge) {
+            if (progress.bestScore > 0L) "Best ${progress.bestScore}" else null
+        } else {
+            val shownLevel = maxOf(progress.currentLevel, progress.bestLevel)
+            if (shownLevel > 0) "Lv ${shownLevel + 1}" else null
+        }
+    }
 
     @Composable
     override fun Screen(
