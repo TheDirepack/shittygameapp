@@ -2,11 +2,11 @@
 
 ## Result
 
-- **1182 tests completed, 0 failures, 0 errors, 0 skipped.**
+- **1184 tests completed, 0 failures, 0 errors, 0 skipped.**
 - `:app:lintDebug` completed successfully.
 - `:app:assembleDebug` completed successfully and produced `app/build/outputs/apk/debug/app-debug.apk`.
 
-The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 49, level-generation 47, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 303, rules-flow 146, rules-action 275, session 41, verification 64, app 6.
+The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 49, level-generation 47, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 303, rules-flow 146, rules-action 275, session 41, verification 64, app 8.
 
 ## Command
 
@@ -34,7 +34,9 @@ The standard registry contains 19 working modes: `ant_art`, `stack_sort`, `arrow
 
 `app/build/outputs/apk/debug/app-debug.apk` was installed and exercised live on the local Android emulator (`ConstructionCalc_API_36`, `emulator-5554`, Android 16.0, x86_64, 1080x2340) through `device_open`, `agent-device`, and `device_screenshot`:
 
-- **Mode Selector**: renders a 2-column visual grid with custom Compose `Canvas` artwork previews for all 9 playable games (`Ant Art`, `Stack Sort`, `Sand Blocks`, `Sandtrix`, `Tower War`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Merge Drop`), whole-card navigation, and no placeholders.
+- **Mode Selector & Extensible Plugin Backend (`AppGameRegistry`)**: 2-column visual grid driven by `AppGamePlugin` / `AppGameRegistry` (`MainActivity` delegates lifecycle pause/resume and rendering directly to the active plugin). Features a `11 games` header pill, scrollable category `FilterChip` bar (`All`, `Puzzle`, `Physics`, `Strategy`, `Action`), per-card category tags, optional progress badges, and custom Compose `Canvas` artwork previews for all 11 playable games (`Ant Art`, `Stack Sort`, `Sand Blocks`, `Sandtrix`, `Tower War`, `Flow Connect`, `Block Exit`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Merge Drop`).
+- **Flow Connect (`connect_pairs`)**: dark neon pipe-linking board backed by `ConnectPairsMode` + `ConnectPairsGenerator` with continuous finger-drag path drawing, automatic backtracking (`Retrace`), endpoint/body erase, wall tiles, and `Pairs` + `Board %` HUD. Verified live on `emulator-5554` (`5×5`, 3 pairs).
+- **Block Exit (`block_exit`)**: colored-gate sliding block puzzle backed by `BlockExitMode` + `BlockExitGenerator` with riveted blocker bars, glowing perimeter exit gates, continuous cardinal finger-drag sliding, and `Undo`. Verified live on `emulator-5554` (`6×6 • 4 gates`, 3 required blocks).
 - **Ant Art**: renders a crisp gapless 16×16 `Canvas` pixel-art `Apple` (`Art Maps` default, no gray empty-cell grid) with 3 distinct colors on top of the 4-column crate grid (`4`, `8`, `7`, `8`); each active slot targets the perimeter-reachable matching pixel nearest in Euclidean distance to that slot's horizontal node position while keeping the Apple silhouette intact, with fading color trails behind returning worker ants.
 - **Sand Blocks**: dedicated **Drop Puzzle** mode with zero-GC `IntArray` fluid sand physics (±1/±2 shallow slide + generous funnel pull), 4 distinct multi-tank / variable-grid archetypes (`6×7` through `8×8`, 1–2 tanks, mixed `1×2`/`2×1`/`2×2`/`3×1` trays with area-proportional capacities), and zero-slop continuous 2D dragging (`awaitEachGesture` + sub-cell visual glide with `0.58` hysteresis).
 - **Sandtrix**: split out as its own playable game mode (`100×160` fine-grained `Bitmap` sand tetrominoes at 60fps with full-width color-bridge clears).
@@ -42,9 +44,13 @@ The standard registry contains 19 working modes: `ant_art`, `stack_sort`, `arrow
 - **Stack Sort**: starts Level 1 on a thoroughly mixed 4-color + 2-empty-buffer challenge board (`StackSortChallengeGenerator`) using the upgraded 12-color high-contrast `ArtPalette` with glossy liquid gradients, animated bottle lift/tilt, smooth per-layer liquid fill transitions, sine-faded pouring arc + droplet trail, and async IO saves.
 - **Merge Drop & process recreation**: swipe-only 4×4 board with `Undo` and `Next level` (earlier force-stop/relaunch check verified process-recreation restore and `ModeTopBar` status-bar clearance).
 
-## Remote ARM pool probe
+## Remote ARM pool bootstrap & verification
 
-Probed one leased ARM compute board (`aglib` `pool_lease` / `pool_exec`; lease `l_f07311` released immediately afterward): `aarch64` Linux host with `/dev/kvm`, 15 GiB RAM, 46 GiB free disk on `/`, `/usr/bin/adb`, and `/usr/bin/qemu-system-aarch64`, with no Android SDK `emulator` binary or `waydroid` installed. No remote emulator was started there.
+Leased an ARM64 compute board (`aglib` `pool_lease`, lease `l_4d3ad6`; kept active for ongoing builds) running Debian 13 (`aarch64`, 4 cores, 15 GiB RAM, 47 GiB free disk, `/opt/java/21`, `/dev/kvm`, Docker 29.10.2, 16 KB kernel page size):
+
+- Bootstrapped native `adb`, mounted `/dev/binderfs`, and installed Android SDK `cmdline-tools` + `platforms;android-36`, `platforms;android-37.2`, and `build-tools;36.0.0` under `/opt/android-sdk`.
+- Verified all 15 pure-Kotlin Gradle test modules (**1,176 tests**) run and pass **BUILD SUCCESSFUL** natively on ARM64 (`./gradlew :game-core:test ... :verification:test`).
+- Note on containerized Android (`redroid:14.0.0_64only-latest`): exited with `139` (`SIGSEGV`) because the board's kernel uses 16 KB pages (`getconf PAGESIZE` = 16384), whereas Android 14 `/init` requires 4 KB pages. Android APK builds (`aapt2` is x86_64) and live emulator checks continue on the local host (`emulator-5554`), while pure-Kotlin test suites run natively on the ARM board.
 
 ## Reference games (historical ABI & 2048 baseline)
 
