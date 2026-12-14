@@ -149,8 +149,18 @@ private fun ModePreviewCanvas(mode: PlayableMode, modifier: Modifier = Modifier)
                 }
             }
             PlayableMode.SAND_BLOCKS -> {
+                drawRect(Color(0xFF2B1063))
+                drawRoundRect(Color(0xFFB3B8F2), Offset(w * 0.12f, h * 0.08f), Size(w * 0.76f, h * 0.84f), CornerRadius(12f, 12f))
+                // Top sand tank
+                drawRect(Color(0xFFE53935), Offset(w * 0.18f, h * 0.14f), Size(w * 0.64f, h * 0.11f))
+                drawRect(Color(0xFF1E88E5), Offset(w * 0.18f, h * 0.25f), Size(w * 0.64f, h * 0.11f))
+                // Sliding colored trays below
+                drawRoundRect(Color(0xFF1E88E5), Offset(w * 0.20f, h * 0.42f), Size(w * 0.26f, h * 0.20f), CornerRadius(6f, 6f))
+                drawRoundRect(Color(0xFFE53935), Offset(w * 0.52f, h * 0.66f), Size(w * 0.26f, h * 0.20f), CornerRadius(6f, 6f))
+                drawRoundRect(Color(0xFFFDD835), Offset(w * 0.20f, h * 0.66f), Size(w * 0.26f, h * 0.20f), CornerRadius(6f, 6f))
+            }
+            PlayableMode.SANDTRIX -> {
                 drawRect(Color(0xFF101624))
-                // Layered granular sand dunes at bottom.
                 val dune1 = Path().apply {
                     moveTo(0f, h)
                     lineTo(0f, h * 0.68f)
@@ -168,12 +178,22 @@ private fun ModePreviewCanvas(mode: PlayableMode, modifier: Modifier = Modifier)
                     close()
                 }
                 drawPath(dune2, Color(0xFFFDD835))
-                // Falling T-tetromino above dunes.
                 val block = w * 0.10f
                 val bx = w * 0.35f
                 val by = h * 0.20f
                 drawRect(Color(0xFF1E88E5), Offset(bx, by), Size(block * 3f, block))
                 drawRect(Color(0xFF1E88E5), Offset(bx + block, by + block), Size(block, block))
+            }
+            PlayableMode.TOWER_WAR -> {
+                drawRect(Color(0xFF8BC34A))
+                val pBlue = Offset(w * 0.26f, h * 0.74f)
+                val pMid = Offset(w * 0.54f, h * 0.48f)
+                val pRed = Offset(w * 0.74f, h * 0.22f)
+                drawLine(Color(0xFF29B6F6), pBlue, pMid, strokeWidth = 8f)
+                drawLine(Color(0xFFEF5350), pRed, pMid, strokeWidth = 6f)
+                drawRoundRect(Color(0xFF1565C0), Offset(pBlue.x - 18f, pBlue.y - 18f), Size(36f, 36f), CornerRadius(8f, 8f))
+                drawRoundRect(Color(0xFF607D8B), Offset(pMid.x - 16f, pMid.y - 16f), Size(32f, 32f), CornerRadius(8f, 8f))
+                drawRoundRect(Color(0xFFC62828), Offset(pRed.x - 18f, pRed.y - 18f), Size(36f, 36f), CornerRadius(8f, 8f))
             }
             PlayableMode.ROPE_RELEASE -> {
                 drawRect(Color(0xFFD7B584))

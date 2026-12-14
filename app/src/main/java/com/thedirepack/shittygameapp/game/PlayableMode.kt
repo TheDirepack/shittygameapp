@@ -12,6 +12,8 @@ enum class PlayableMode(
     ANT_ART("ant_art", R.string.mode_ant_art_title, R.string.mode_ant_art_desc),
     STACK_SORT("stack_sort", R.string.mode_stack_sort_title, R.string.mode_stack_sort_desc),
     SAND_BLOCKS("sand_blocks", R.string.mode_sand_blocks_title, R.string.mode_sand_blocks_desc),
+    SANDTRIX("sandtrix", R.string.mode_sandtrix_title, R.string.mode_sandtrix_desc),
+    TOWER_WAR("tower_war", R.string.mode_tower_war_title, R.string.mode_tower_war_desc),
     ROPE_RELEASE("rope_release", R.string.mode_rope_release_title, R.string.mode_rope_release_desc),
     COLLECT_RUN("collect_run", R.string.mode_collect_run_title, R.string.mode_collect_run_desc),
     CROWD_LANES("crowd_lanes", R.string.mode_crowd_lanes_title, R.string.mode_crowd_lanes_desc),

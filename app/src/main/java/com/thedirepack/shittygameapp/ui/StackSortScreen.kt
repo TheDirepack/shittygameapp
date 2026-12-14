@@ -209,6 +209,11 @@ fun StackSortScreen(
                                     for (slot in (state.capacity - 1) downTo 0) {
                                         val colorId = stack.getOrNull(slot)
                                         val isBottom = slot == 0
+                                        val fillScale by animateFloatAsState(
+                                            targetValue = if (colorId != null) 1f else 0f,
+                                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                            label = "liquidFill_${stackIndex}_$slot",
+                                        )
                                         val shape = RoundedCornerShape(
                                             topStart = 4.dp,
                                             topEnd = 4.dp,
@@ -219,23 +224,26 @@ fun StackSortScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(36.dp)
-                                                .clip(shape)
-                                                .background(
-                                                    if (colorId != null) {
-                                                        Brush.verticalGradient(
-                                                            colors = listOf(
-                                                                ArtPalette.highlightForIndex(colorId),
-                                                                ArtPalette.colorForIndex(colorId),
-                                                                ArtPalette.colorForIndex(colorId),
+                                                .clip(shape),
+                                            contentAlignment = Alignment.BottomCenter,
+                                        ) {
+                                            if (colorId != null && fillScale > 0.02f) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height((36f * fillScale).dp)
+                                                        .background(
+                                                            Brush.verticalGradient(
+                                                                colors = listOf(
+                                                                    ArtPalette.highlightForIndex(colorId),
+                                                                    ArtPalette.colorForIndex(colorId),
+                                                                    ArtPalette.colorForIndex(colorId),
+                                                                ),
                                                             ),
-                                                        )
-                                                    } else {
-                                                        Brush.verticalGradient(
-                                                            listOf(Color.Transparent, Color.Transparent),
-                                                        )
-                                                    },
-                                                ),
-                                        )
+                                                        ),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -265,7 +273,7 @@ fun StackSortScreen(
                 )
             }
 
-            // Animated liquid pour arc overlay.
+            // Clean animated pouring droplet + soft stream arc.
             val p = pourProgress.value
             if (lastPour != null && p < 1f) {
                 val root = overlayOrigin["root"] ?: Offset.Zero
@@ -275,30 +283,33 @@ fun StackSortScreen(
                     val start = from - root
                     val end = to - root
                     val streamColor = ArtPalette.colorForIndex(lastPour.colorId)
+                    val hiColor = ArtPalette.highlightForIndex(lastPour.colorId)
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val control = Offset(
                             x = (start.x + end.x) / 2f,
-                            y = minOf(start.y, end.y) - 70f,
+                            y = minOf(start.y, end.y) - 56f,
                         )
-                        val alpha = (1f - p * 0.6f).coerceIn(0f, 1f)
+                        val alpha = kotlin.math.sin(p * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
                         val arc = Path().apply {
                             moveTo(start.x, start.y)
                             quadraticTo(control.x, control.y, end.x, end.y)
                         }
                         drawPath(
                             path = arc,
-                            color = streamColor.copy(alpha = alpha),
-                            style = Stroke(width = 14f * (1f - p * 0.4f), cap = StrokeCap.Round),
+                            color = streamColor.copy(alpha = alpha * 0.85f),
+                            style = Stroke(width = 12f, cap = StrokeCap.Round),
                         )
-                        // Moving liquid droplet along quadratic bezier.
-                        val inv = 1f - p
-                        val dropX = inv * inv * start.x + 2 * inv * p * control.x + p * p * end.x
-                        val dropY = inv * inv * start.y + 2 * inv * p * control.y + p * p * end.y
-                        drawCircle(
-                            color = ArtPalette.highlightForIndex(lastPour.colorId),
-                            radius = 10f,
-                            center = Offset(dropX, dropY),
-                        )
+                        for (k in 0..2) {
+                            val t = (p - k * 0.08f).coerceIn(0f, 1f)
+                            val inv = 1f - t
+                            val dx = inv * inv * start.x + 2 * inv * t * control.x + t * t * end.x
+                            val dy = inv * inv * start.y + 2 * inv * t * control.y + t * t * end.y
+                            drawCircle(
+                                color = if (k == 0) hiColor else streamColor,
+                                radius = (9f - k * 2f).coerceAtLeast(3f),
+                                center = Offset(dx, dy),
+                            )
+                        }
                     }
                 }
             }

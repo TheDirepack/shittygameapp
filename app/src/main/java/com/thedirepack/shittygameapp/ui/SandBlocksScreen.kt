@@ -5,21 +5,13 @@ import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -34,7 +26,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,11 +43,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.thedirepack.shittygameapp.R
 import com.thedirepack.shittygameapp.core.Outcome
-import com.thedirepack.shittygameapp.core.PixelGrid
 import com.thedirepack.shittygameapp.game.SandBlocksViewModel
-import com.thedirepack.shittygameapp.game.SandSubMode
-import com.thedirepack.shittygameapp.modes.sandblocks.SandBlocksPieces
-import com.thedirepack.shittygameapp.modes.sandblocks.SandBlocksState
 import com.thedirepack.shittygameapp.modes.sandblocks.SandDropPuzzleState
 import com.thedirepack.shittygameapp.modes.sandblocks.TrayAxisLock
 
@@ -67,6 +54,9 @@ fun SandBlocksScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val ds = uiState.dropState
+    val mins = ds.secondsLeft / 60
+    val secs = ds.secondsLeft % 60
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -93,79 +83,30 @@ fun SandBlocksScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = uiState.subMode == SandSubMode.DROP_PUZZLE,
-                        onClick = { viewModel.selectSubMode(SandSubMode.DROP_PUZZLE) },
-                        label = { Text("Drop Puzzle") },
-                    )
-                    FilterChip(
-                        selected = uiState.subMode == SandSubMode.ENDLESS_SAND,
-                        onClick = { viewModel.selectSubMode(SandSubMode.ENDLESS_SAND) },
-                        label = { Text("Endless") },
-                    )
-                }
-
-                when (uiState.subMode) {
-                    SandSubMode.DROP_PUZZLE -> {
-                        val ds = uiState.dropState
-                        val mins = ds.secondsLeft / 60
-                        val secs = ds.secondsLeft % 60
-                        Text(
-                            text = "%02d:%02d  •  %d/%d".format(mins, secs, ds.clearedTrays, ds.trays.size),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (ds.secondsLeft <= 15) Color(0xFFFF8A80) else Color.White,
-                        )
-                    }
-                    SandSubMode.ENDLESS_SAND -> {
-                        val es = uiState.endlessState
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.sand_score, es.score),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                            )
-                            NextPiecePreview(
-                                shapeIndex = es.nextShapeIndex,
-                                colorId = es.nextColor.value,
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = "Trays: ${ds.clearedTrays}/${ds.trays.size}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFE8EAF6),
+                )
+                Text(
+                    text = "%02d:%02d".format(mins, secs),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (ds.secondsLeft <= 15) Color(0xFFFF8A80) else Color.White,
+                )
             }
 
-            when (uiState.subMode) {
-                SandSubMode.DROP_PUZZLE -> {
-                    DropPuzzleBoardView(
-                        state = uiState.dropState,
-                        onSelectTray = viewModel::selectTray,
-                        onDragTrayToward = viewModel::dragTrayToward,
-                        onNextLevel = viewModel::nextLevel,
-                        onRestart = viewModel::restartLevel,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    )
-                }
-                SandSubMode.ENDLESS_SAND -> {
-                    EndlessSandView(
-                        state = uiState.endlessState,
-                        onMoveLeft = viewModel::moveLeft,
-                        onMoveRight = viewModel::moveRight,
-                        onRotate = viewModel::rotate,
-                        onHardDrop = viewModel::hardDrop,
-                        onRestart = viewModel::restartLevel,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    )
-                }
-            }
+            DropPuzzleBoardView(
+                state = ds,
+                onSelectTray = viewModel::selectTray,
+                onDragTrayToward = viewModel::dragTrayToward,
+                onNextLevel = viewModel::nextLevel,
+                onRestart = viewModel::restartLevel,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            )
         }
     }
 }
@@ -566,140 +507,7 @@ private fun computeUnifiedBoardLayout(
     )
 }
 
-@Composable
-private fun EndlessSandView(
-    state: SandBlocksState,
-    onMoveLeft: () -> Unit,
-    onMoveRight: () -> Unit,
-    onRotate: () -> Unit,
-    onHardDrop: () -> Unit,
-    onRestart: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val bitmap = remember(state.width, state.height) {
-        Bitmap.createBitmap(state.width, state.height, Bitmap.Config.ARGB_8888)
-    }
-    val argb = remember(state.width, state.height) { IntArray(state.width * state.height) }
-    var dragAccumX by remember { mutableFloatStateOf(0f) }
-    var dragAccumY by remember { mutableFloatStateOf(0f) }
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .aspectRatio(state.width.toFloat() / state.height.toFloat())
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(14.dp))
-                    .pointerInput(state.outcome) {
-                        if (state.outcome != Outcome.RUNNING) return@pointerInput
-                        detectTapGestures { onRotate() }
-                    }
-                    .pointerInput(state.outcome) {
-                        if (state.outcome != Outcome.RUNNING) return@pointerInput
-                        detectDragGestures(
-                            onDragStart = {
-                                dragAccumX = 0f
-                                dragAccumY = 0f
-                            },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                dragAccumX += dragAmount.x
-                                dragAccumY += dragAmount.y
-                                val stepPx = (size.width / (state.width / state.grainScale.toFloat())).coerceAtLeast(24f)
-                                while (dragAccumX >= stepPx) {
-                                    onMoveRight()
-                                    dragAccumX -= stepPx
-                                }
-                                while (dragAccumX <= -stepPx) {
-                                    onMoveLeft()
-                                    dragAccumX += stepPx
-                                }
-                                if (dragAccumY >= stepPx * 2.2f) {
-                                    onHardDrop()
-                                    dragAccumY = 0f
-                                }
-                            },
-                        )
-                    },
-            ) {
-                val flashOn = state.flashingIndices.isNotEmpty() && (state.flashTicksRemaining % 2 == 1)
-                renderPixelGridSand(
-                    grid = state.grid,
-                    flashingIndices = state.flashingIndices,
-                    flashOn = flashOn,
-                    bgArgb = BG_ARGB,
-                    outArgb = argb,
-                )
-
-                val active = state.activePiece
-                if (active != null) {
-                    val baseArgb = ArtPalette.colorFor(active.color).toArgb()
-                    for (cell in active.occupiedGrainCells(state.grainScale)) {
-                        if (cell.row in 0 until state.height && cell.column in 0 until state.width) {
-                            argb[cell.row * state.width + cell.column] = grainTint(baseArgb, cell.row, cell.column)
-                        }
-                    }
-                }
-
-                bitmap.setPixels(argb, 0, state.width, 0, 0, state.width, state.height)
-                drawImage(
-                    image = bitmap.asImageBitmap(),
-                    dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
-                    filterQuality = FilterQuality.None,
-                )
-                drawRect(
-                    color = Color(0xFF7986CB).copy(alpha = 0.65f),
-                    style = Stroke(width = 4f),
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilledTonalButton(
-                onClick = onMoveLeft,
-                enabled = state.outcome == Outcome.RUNNING,
-                modifier = Modifier.weight(1f),
-            ) { Text("◀") }
-            FilledTonalButton(
-                onClick = onRotate,
-                enabled = state.outcome == Outcome.RUNNING,
-                modifier = Modifier.weight(1f),
-            ) { Text("↻") }
-            Button(
-                onClick = onHardDrop,
-                enabled = state.outcome == Outcome.RUNNING,
-                modifier = Modifier.weight(1f),
-            ) { Text("▼") }
-            FilledTonalButton(
-                onClick = onMoveRight,
-                enabled = state.outcome == Outcome.RUNNING,
-                modifier = Modifier.weight(1f),
-            ) { Text("▶") }
-        }
-
-        OutcomeBanner(
-            outcome = state.outcome,
-            onNextLevel = onRestart,
-            onRestart = onRestart,
-        )
-    }
-}
-
-private const val BG_ARGB: Int = 0xFF0E1320.toInt()
 private const val TANK_BG_ARGB: Int = 0xFF4F4B7A.toInt()
-private const val FLASH_ARGB: Int = 0xFFFFFFFF.toInt()
 
 private fun renderIntArraySand(
     grains: IntArray,
@@ -722,30 +530,6 @@ private fun renderIntArraySand(
     }
 }
 
-private fun renderPixelGridSand(
-    grid: PixelGrid,
-    flashingIndices: Set<Int>,
-    flashOn: Boolean,
-    bgArgb: Int,
-    outArgb: IntArray,
-) {
-    val w = grid.width
-    val h = grid.height
-    val pixels = grid.pixels
-    for (row in 0 until h) {
-        val rowOff = row * w
-        for (col in 0 until w) {
-            val idx = rowOff + col
-            val c = pixels[idx]
-            outArgb[idx] = when {
-                c == null -> bgArgb
-                flashOn && idx in flashingIndices -> FLASH_ARGB
-                else -> grainTint(ArtPalette.colorFor(c).toArgb(), row, col)
-            }
-        }
-    }
-}
-
 private fun grainTint(argb: Int, row: Int, col: Int): Int {
     val hash = ((row * 73856093) xor (col * 19349663)) and 0xFF
     val delta = (hash % 19) - 9
@@ -753,21 +537,4 @@ private fun grainTint(argb: Int, row: Int, col: Int): Int {
     val g = (((argb ushr 8) and 0xFF) + delta).coerceIn(0, 255)
     val b = ((argb and 0xFF) + delta).coerceIn(0, 255)
     return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-}
-
-@Composable
-private fun NextPiecePreview(shapeIndex: Int, colorId: Int) {
-    Canvas(modifier = Modifier.size(28.dp)) {
-        val cells = SandBlocksPieces.rotatedCells(shapeIndex, 0)
-        val step = size.minDimension / 4f
-        val color = ArtPalette.colorForIndex(colorId)
-        for (cell in cells) {
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(cell.column * step + 1f, cell.row * step + 1f),
-                size = Size(step - 2f, step - 2f),
-                cornerRadius = CornerRadius(2f, 2f),
-            )
-        }
-    }
 }

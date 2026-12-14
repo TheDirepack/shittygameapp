@@ -96,16 +96,21 @@ fun AntArtScreen(
                                     x = size.width * slotFraction,
                                     y = size.height + 16f,
                                 )
+                                // Subtle trail line + returning worker ant carrying the colored pixel crumb.
+                                drawLine(
+                                    color = ArtPalette.colorFor(removal.color).copy(alpha = 0.25f * (1f - p)),
+                                    start = start,
+                                    end = nest,
+                                    strokeWidth = 3f,
+                                )
                                 val pos = Offset(
                                     x = start.x + (nest.x - start.x) * p,
                                     y = start.y + (nest.y - start.y) * p,
                                 )
-                                // Tiny 3-segment worker ant body.
-                                drawCircle(Color(0xFF212121), radius = 4.5f, center = Offset(pos.x, pos.y - 6f))
-                                drawCircle(Color(0xFF212121), radius = 5.5f, center = pos)
-                                drawCircle(Color(0xFF212121), radius = 6.5f, center = Offset(pos.x, pos.y + 7f))
-                                // Carried colored pixel crumb on the ant's back.
-                                val crumb = minOf(cellW, cellH) * 0.55f
+                                drawCircle(Color(0xFF1A1A1A), radius = 4f, center = Offset(pos.x, pos.y - 5f))
+                                drawCircle(Color(0xFF1A1A1A), radius = 5f, center = pos)
+                                drawCircle(Color(0xFF1A1A1A), radius = 6f, center = Offset(pos.x, pos.y + 6f))
+                                val crumb = minOf(cellW, cellH) * 0.65f
                                 drawRoundRect(
                                     color = ArtPalette.colorFor(removal.color),
                                     topLeft = Offset(pos.x - crumb / 2f, pos.y - crumb / 2f - 4f),
