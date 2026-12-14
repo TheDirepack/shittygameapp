@@ -64,6 +64,7 @@ fun ParkingLoopScreen(
             ModeTopBar(
                 title = stringResource(R.string.mode_parking_loop_title),
                 levelIndex = uiState.levelIndex,
+                difficultyTier = uiState.difficultyTier,
                 onBack = onBack,
                 onRestart = viewModel::resetLevel,
             )

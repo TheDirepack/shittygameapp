@@ -59,6 +59,7 @@ fun ConnectPairsScreen(
             ModeTopBar(
                 title = stringResource(R.string.mode_connect_pairs_title),
                 levelIndex = uiState.levelIndex,
+                difficultyTier = uiState.difficultyTier,
                 onBack = onBack,
                 onRestart = viewModel::resetLevel,
             )

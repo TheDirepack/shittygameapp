@@ -2,15 +2,16 @@ package com.thedirepack.shittygameapp.game
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.thedirepack.shittygameapp.core.DifficultyTier
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.traytriples.TrayTriplesAction
-import com.thedirepack.shittygameapp.modes.traytriples.TrayTriplesGenerator
 import com.thedirepack.shittygameapp.modes.traytriples.TrayTriplesItem
 import com.thedirepack.shittygameapp.modes.traytriples.TrayTriplesMode
 import com.thedirepack.shittygameapp.modes.traytriples.TrayTriplesState
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import com.thedirepack.shittygameapp.session.ModeDifficultyEvaluators
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +20,7 @@ data class TrayTriplesUiState(
     val levelIndex: Int,
     val state: TrayTriplesState,
     val exposedIds: Set<String>,
+    val difficultyTier: DifficultyTier,
 ) {
     val outcome: Outcome get() = state.outcome
 }
@@ -26,7 +28,7 @@ data class TrayTriplesUiState(
 class TrayTriplesViewModel(application: Application) : AndroidViewModel(application) {
     private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(TrayTriplesMode(), TrayTriplesGenerator())
+    private val binding = GameBinding(TrayTriplesMode(), ModeDifficultyEvaluators.rankedTrayTriplesGenerator())
 
     private var levelIndex: Int = progressStore.load(PlayableMode.TRAY_TRIPLES.id).currentLevel
     private var session: ModeSession<TrayTriplesState, TrayTriplesAction, Unit> =
@@ -76,6 +78,7 @@ class TrayTriplesViewModel(application: Application) : AndroidViewModel(applicat
             levelIndex = levelIndex,
             state = st,
             exposedIds = topByCell.values.mapTo(HashSet()) { it.id },
+            difficultyTier = ModeDifficultyEvaluators.trayTriplesEvaluator.evaluate(session.level).tier,
         )
     }
 

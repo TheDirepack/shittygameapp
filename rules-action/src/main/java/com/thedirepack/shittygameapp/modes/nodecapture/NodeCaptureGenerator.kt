@@ -52,7 +52,12 @@ class NodeCaptureGenerator : ModeLevelGenerator<NodeCaptureState, NodeCaptureAct
     override fun generate(seed: Long, levelIndex: Int): GameLevel<NodeCaptureState, NodeCaptureAction> {
         require(levelIndex >= 0) { "levelIndex must be >= 0" }
         val rng = Random(mixSeed(seed, levelIndex))
-        val nodeCount = MIN_NODES + rng.nextInt(MAX_NODES - MIN_NODES + 1)
+        val minNodesForLevel = (MIN_NODES + (levelIndex / 3).coerceAtMost(2)).coerceAtMost(MAX_NODES)
+        val maxNodesForLevel = (minNodesForLevel + 2).coerceAtMost(MAX_NODES + 1)
+        val nodeCount = minNodesForLevel + rng.nextInt(maxNodesForLevel - minNodesForLevel + 1)
+        val rivalStrength = RIVAL_BASE_STRENGTH + (levelIndex / 3).coerceAtMost(2)
+        val rivalCadence = (RIVAL_BASE_CADENCE - (levelIndex / 6).coerceAtMost(1)).coerceAtLeast(6)
+        val neutralMaxStrength = NEUTRAL_MAX_STRENGTH + (levelIndex / 4).coerceAtMost(1)
         val playerBaseId = rng.nextInt(nodeCount)
         var rivalBaseId = rng.nextInt(nodeCount)
         if (rivalBaseId == playerBaseId) rivalBaseId = (playerBaseId + 1) % nodeCount
@@ -69,14 +74,14 @@ class NodeCaptureGenerator : ModeLevelGenerator<NodeCaptureState, NodeCaptureAct
                 rivalBaseId -> NodeCaptureNode(
                     id,
                     NodeCaptureOwner.RIVAL,
-                    RIVAL_BASE_STRENGTH,
+                    rivalStrength,
                     RIVAL_BASE_CAPACITY,
-                    RIVAL_BASE_CADENCE,
+                    rivalCadence,
                 )
                 else -> NodeCaptureNode(
                     id,
                     NodeCaptureOwner.NEUTRAL,
-                    strength = rng.nextInt(NEUTRAL_MAX_STRENGTH + 1),
+                    strength = rng.nextInt(neutralMaxStrength + 1),
                     capacity = NEUTRAL_MIN_CAPACITY + rng.nextInt(NEUTRAL_CAPACITY_RANGE),
                     productionCadence = NEUTRAL_MIN_CADENCE + rng.nextInt(NEUTRAL_CADENCE_RANGE),
                 )

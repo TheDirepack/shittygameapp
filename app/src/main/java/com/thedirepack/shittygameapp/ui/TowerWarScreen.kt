@@ -83,6 +83,7 @@ fun TowerWarScreen(
             ModeTopBar(
                 title = stringResource(R.string.mode_tower_war_title),
                 levelIndex = uiState.levelIndex,
+                difficultyTier = uiState.difficultyTier,
                 onBack = onBack,
                 onRestart = viewModel::restartLevel,
             )

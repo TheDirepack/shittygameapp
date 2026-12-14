@@ -2,15 +2,16 @@ package com.thedirepack.shittygameapp.game
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.thedirepack.shittygameapp.core.DifficultyTier
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeAction
 import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeChange
-import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeGenerator
 import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeMode
 import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeState
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import com.thedirepack.shittygameapp.session.ModeDifficultyEvaluators
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ data class ArrowEscapeUiState(
     val state: ArrowEscapeState,
     val blockedArrowId: String? = null,
     val blockedNonce: Long = 0L,
+    val difficultyTier: DifficultyTier = DifficultyTier.EASY,
 ) {
     val outcome: Outcome get() = state.outcome
 }
@@ -27,7 +29,7 @@ data class ArrowEscapeUiState(
 class ArrowEscapeViewModel(application: Application) : AndroidViewModel(application) {
     private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(ArrowEscapeMode, ArrowEscapeGenerator())
+    private val binding = GameBinding(ArrowEscapeMode, ModeDifficultyEvaluators.rankedArrowEscapeGenerator())
     private var levelIndex: Int = progressStore.load(PlayableMode.ARROW_ESCAPE.id).currentLevel
     private var session: ModeSession<ArrowEscapeState, ArrowEscapeAction, ArrowEscapeChange> =
         factory.create(binding, levelIndex)
@@ -76,6 +78,7 @@ class ArrowEscapeViewModel(application: Application) : AndroidViewModel(applicat
             state = session.controller.state,
             blockedArrowId = blockedArrowId,
             blockedNonce = blockedNonce,
+            difficultyTier = ModeDifficultyEvaluators.arrowEscapeEvaluator.evaluate(session.level).tier,
         )
 
     private companion object {

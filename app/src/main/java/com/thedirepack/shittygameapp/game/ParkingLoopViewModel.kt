@@ -3,15 +3,16 @@ package com.thedirepack.shittygameapp.game
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.thedirepack.shittygameapp.core.DifficultyTier
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopAction
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopChange
-import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopGenerator
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopMode
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopState
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import com.thedirepack.shittygameapp.session.ModeDifficultyEvaluators
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 data class ParkingLoopUiState(
     val levelIndex: Int,
     val state: ParkingLoopState,
+    val difficultyTier: DifficultyTier,
 ) {
     val outcome: Outcome get() = state.outcome
     val totalDemandRemaining: Int get() = state.ports.sumOf { it.remainingDemand }
@@ -34,7 +36,7 @@ data class ParkingLoopUiState(
 class ParkingLoopViewModel(application: Application) : AndroidViewModel(application) {
     private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(ParkingLoopMode(), ParkingLoopGenerator())
+    private val binding = GameBinding(ParkingLoopMode(), ModeDifficultyEvaluators.rankedParkingLoopGenerator())
 
     private var levelIndex: Int = progressStore.load(PlayableMode.PARKING_LOOP.id).currentLevel
     private var session: ModeSession<ParkingLoopState, ParkingLoopAction, ParkingLoopChange> =
@@ -103,6 +105,7 @@ class ParkingLoopViewModel(application: Application) : AndroidViewModel(applicat
         ParkingLoopUiState(
             levelIndex = levelIndex,
             state = session.controller.state,
+            difficultyTier = ModeDifficultyEvaluators.parkingLoopEvaluator.evaluate(session.level).tier,
         )
 
     private companion object {

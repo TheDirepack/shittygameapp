@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -12,14 +13,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.thedirepack.shittygameapp.R
+import com.thedirepack.shittygameapp.core.DifficultyTier
 
-/** Compact shared header bar for playable modes with back navigation and level restart. */
+/** Compact shared header bar for playable modes with back navigation, optional difficulty tier, and restart. */
 @Composable
 fun ModeTopBar(
     title: String,
@@ -27,6 +30,7 @@ fun ModeTopBar(
     onBack: () -> Unit,
     onRestart: () -> Unit,
     modifier: Modifier = Modifier,
+    difficultyTier: DifficultyTier? = null,
 ) {
     val backCd = stringResource(R.string.back_to_modes_cd)
     val restartCd = stringResource(R.string.restart_level_cd)
@@ -63,6 +67,27 @@ fun ModeTopBar(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                if (difficultyTier != null) {
+                    val badgeColor = when (difficultyTier) {
+                        DifficultyTier.TUTORIAL -> Color(0xFF4CAF50)
+                        DifficultyTier.EASY -> Color(0xFF29B6F6)
+                        DifficultyTier.MEDIUM -> Color(0xFFFFB300)
+                        DifficultyTier.HARD -> Color(0xFFFF7043)
+                        DifficultyTier.EXPERT -> Color(0xFFE53935)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = badgeColor.copy(alpha = 0.22f),
+                    ) {
+                        Text(
+                            text = difficultyTier.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = badgeColor,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
             }
             TextButton(
                 onClick = onRestart,

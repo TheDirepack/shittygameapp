@@ -61,6 +61,7 @@ fun TrayTriplesScreen(
             ModeTopBar(
                 title = stringResource(R.string.mode_tray_triples_title),
                 levelIndex = uiState.levelIndex,
+                difficultyTier = uiState.difficultyTier,
                 onBack = onBack,
                 onRestart = viewModel::resetLevel,
             )

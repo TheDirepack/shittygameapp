@@ -2,15 +2,16 @@ package com.thedirepack.shittygameapp.game
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.thedirepack.shittygameapp.core.DifficultyTier
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsAction
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsChange
-import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsGenerator
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsMode
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsState
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import com.thedirepack.shittygameapp.session.ModeDifficultyEvaluators
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ data class ConnectPairsUiState(
     val state: ConnectPairsState,
     val completedPairs: Int,
     val coveragePercent: Int,
+    val difficultyTier: DifficultyTier,
 ) {
     val outcome: Outcome get() = state.outcome
 }
@@ -27,7 +29,7 @@ data class ConnectPairsUiState(
 class ConnectPairsViewModel(application: Application) : AndroidViewModel(application) {
     private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(ConnectPairsMode(), ConnectPairsGenerator())
+    private val binding = GameBinding(ConnectPairsMode(), ModeDifficultyEvaluators.rankedConnectPairsGenerator())
     private var levelIndex: Int = progressStore.load(PlayableMode.CONNECT_PAIRS.id).currentLevel
     private var session: ModeSession<ConnectPairsState, ConnectPairsAction, ConnectPairsChange> =
         factory.create(binding, levelIndex)
@@ -107,6 +109,7 @@ class ConnectPairsViewModel(application: Application) : AndroidViewModel(applica
             state = st,
             completedPairs = completed,
             coveragePercent = pct.coerceIn(0, 100),
+            difficultyTier = ModeDifficultyEvaluators.connectPairsEvaluator.evaluate(session.level).tier,
         )
     }
 

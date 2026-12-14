@@ -62,6 +62,7 @@ fun BlockExitScreen(
             ModeTopBar(
                 title = stringResource(R.string.mode_block_exit_title),
                 levelIndex = uiState.levelIndex,
+                difficultyTier = uiState.difficultyTier,
                 onBack = onBack,
                 onRestart = viewModel::resetLevel,
             )

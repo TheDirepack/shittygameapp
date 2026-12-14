@@ -3,16 +3,17 @@ package com.thedirepack.shittygameapp.game
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.thedirepack.shittygameapp.core.DifficultyTier
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureAction
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureChange
-import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureGenerator
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureMode
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureOwner
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureState
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import com.thedirepack.shittygameapp.session.ModeDifficultyEvaluators
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,13 +29,14 @@ data class TowerWarUiState(
     val state: NodeCaptureState,
     val positions: List<TowerNodePos>,
     val subTickFraction: Float,
+    val difficultyTier: DifficultyTier,
 )
 
-/** ViewModel for off-grid **Tower War** backed by `NodeCaptureMode` + `NodeCaptureGenerator`. */
+/** ViewModel for off-grid **Tower War** backed by `NodeCaptureMode` + ranked `NodeCaptureGenerator`. */
 class TowerWarViewModel(application: Application) : AndroidViewModel(application) {
     private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(NodeCaptureMode(), NodeCaptureGenerator())
+    private val binding = GameBinding(NodeCaptureMode(), ModeDifficultyEvaluators.rankedNodeCaptureGenerator())
 
     private var initialLevel = progressStore.load(PlayableMode.TOWER_WAR.id).currentLevel
     private var session: ModeSession<NodeCaptureState, NodeCaptureAction, NodeCaptureChange> =
@@ -107,6 +109,7 @@ class TowerWarViewModel(application: Application) : AndroidViewModel(application
             state = session.controller.state,
             positions = positions,
             subTickFraction = subTick,
+            difficultyTier = ModeDifficultyEvaluators.nodeCaptureEvaluator.evaluate(session.level).tier,
         )
 
     /**

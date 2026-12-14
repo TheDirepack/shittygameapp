@@ -57,6 +57,7 @@ fun ArrowEscapeScreen(
             ModeTopBar(
                 title = stringResource(R.string.mode_arrow_escape_title),
                 levelIndex = uiState.levelIndex,
+                difficultyTier = uiState.difficultyTier,
                 onBack = onBack,
                 onRestart = viewModel::resetLevel,
             )
