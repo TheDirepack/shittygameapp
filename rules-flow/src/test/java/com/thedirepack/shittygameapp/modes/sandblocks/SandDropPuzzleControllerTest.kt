@@ -48,4 +48,23 @@ class SandDropPuzzleControllerTest {
         repeat(maxTicks + 2) { controller.step() }
         assertTrue(controller.state.outcome == Outcome.LOST || controller.state.outcome == Outcome.WON)
     }
+
+    @Test
+    fun `pits cannot overlap when dragged into each other`() {
+        val controller = SandDropPuzzleController(seed = 42L, levelIndex = 0)
+        val pits = controller.state.pits
+        assertTrue(pits.size >= 2)
+        val left = pits[0]
+        val right = pits[1]
+
+        // Attempt to drag the left pit right through the right pit.
+        controller.movePitTo(left.id, right.centerX + 20)
+        val after = controller.state.pits
+        val movedLeft = after.first { it.id == left.id }
+        val intactRight = after.first { it.id == right.id }
+        assertTrue(
+            "left pit maxX (${movedLeft.maxX}) must remain < right pit minX (${intactRight.minX})",
+            movedLeft.maxX < intactRight.minX,
+        )
+    }
 }

@@ -78,6 +78,50 @@ internal object TargetExposure {
     }
 
     /**
+     * Perimeter-reachable pixel of [color] nearest to ([originRow], [originCol]) in
+     * Euclidean distance (tie-broken bottom-up, then left-to-right), so each active slot's
+     * ants target the closest reachable block to that slot's node in the UI.
+     */
+    fun nearestPerimeterReachable(
+        grid: PixelGrid,
+        color: ColorId,
+        originRow: Double,
+        originCol: Double,
+    ): GridPosition? {
+        val reachable = perimeterReachableEmpties(grid)
+        var bestPos: GridPosition? = null
+        var bestDistSq = Double.POSITIVE_INFINITY
+        for (row in grid.height - 1 downTo 0) {
+            for (column in 0 until grid.width) {
+                if (grid.pixels[row * grid.width + column] != color) continue
+                val isReachable = if (row == 0 || row == grid.height - 1 || column == 0 || column == grid.width - 1) {
+                    true
+                } else {
+                    var adj = false
+                    for (i in 0 until 4) {
+                        val r = row + dy[i]
+                        val c = column + dx[i]
+                        if (r in 0 until grid.height && c in 0 until grid.width && reachable[r * grid.width + c]) {
+                            adj = true
+                            break
+                        }
+                    }
+                    adj
+                }
+                if (!isReachable) continue
+                val dr = row - originRow
+                val dc = column - originCol
+                val distSq = dr * dr + dc * dc
+                if (distSq < bestDistSq) {
+                    bestDistSq = distSq
+                    bestPos = GridPosition(row, column)
+                }
+            }
+        }
+        return bestPos
+    }
+
+    /**
      * Membership of every cell in the empty set reachable by a four-neighbor flood
      * that starts at all boundary empty cells (the out-of-bounds perimeter edges).
      */

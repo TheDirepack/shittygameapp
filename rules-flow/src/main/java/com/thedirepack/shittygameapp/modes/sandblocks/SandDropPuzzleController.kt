@@ -67,7 +67,10 @@ class SandDropPuzzleController(
         }
     }
 
-    /** Moves [pitId] (or the currently active pit) horizontally to [targetCenterX], clamped to bounds. */
+    /**
+     * Moves [pitId] (or the currently active pit) horizontally to [targetCenterX],
+     * clamped to chamber bounds and non-overlapping with every other active pit.
+     */
     fun movePitTo(pitId: String?, targetCenterX: Int) {
         val s = currentState
         if (s.outcome != Outcome.RUNNING) return
@@ -75,7 +78,22 @@ class SandDropPuzzleController(
         val idx = s.pits.indexOfFirst { it.id == id && !it.isFull }
         if (idx < 0) return
         val pit = s.pits[idx]
-        val clamped = targetCenterX.coerceIn(pit.halfWidth, s.width - 1 - pit.halfWidth)
+
+        var minAllowed = pit.halfWidth
+        var maxAllowed = s.width - 1 - pit.halfWidth
+        for (other in s.pits) {
+            if (other.id == pit.id || other.isFull) continue
+            if (other.centerX < pit.centerX) {
+                minAllowed = maxOf(minAllowed, other.maxX + 1 + pit.halfWidth)
+            } else if (other.centerX > pit.centerX) {
+                maxAllowed = minOf(maxAllowed, other.minX - 1 - pit.halfWidth)
+            }
+        }
+        val clamped = if (minAllowed <= maxAllowed) {
+            targetCenterX.coerceIn(minAllowed, maxAllowed)
+        } else {
+            pit.centerX
+        }
         if (clamped == pit.centerX && s.activePitId == id) return
         val updated = s.pits.toMutableList()
         updated[idx] = pit.copy(centerX = clamped)
@@ -147,36 +165,34 @@ class SandDropPuzzleController(
         val pixels = MutableList<ColorId?>(width * height) { null }
         val walls = BooleanArray(width * height) { false }
 
-        // Carve subtle funnel baffles on higher levels so sand cascades through angled channels.
-        if (levelIndex >= 1) {
-            val shelfRow = (height * 0.56f).toInt()
-            val gapWidth = (width * 0.24f).toInt().coerceAtLeast(16)
-            val leftEnd = (width - gapWidth) / 2
-            val rightStart = leftEnd + gapWidth
-            for (c in 0 until leftEnd) {
-                val r = (shelfRow + c / 5).coerceIn(0, height - 10)
-                walls[r * width + c] = true
-                walls[(r + 1) * width + c] = true
-            }
-            for (c in rightStart until width) {
-                val r = (shelfRow + (width - 1 - c) / 5).coerceIn(0, height - 10)
-                walls[r * width + c] = true
-                walls[(r + 1) * width + c] = true
-            }
+        // Angled upper funnel shelves keep sand distributed vertically across the chamber
+        // instead of collapsing into a flat pile at the bottom.
+        val shelfRow = (height * 0.50f).toInt()
+        val gapWidth = (width * 0.30f).toInt().coerceAtLeast(22)
+        val leftEnd = (width - gapWidth) / 2
+        val rightStart = leftEnd + gapWidth
+        for (c in 0 until leftEnd) {
+            val r = (shelfRow + c / 4).coerceIn(0, height - 14)
+            walls[r * width + c] = true
+            walls[(r + 1) * width + c] = true
+        }
+        for (c in rightStart until width) {
+            val r = (shelfRow + (width - 1 - c) / 4).coerceIn(0, height - 14)
+            walls[r * width + c] = true
+            walls[(r + 1) * width + c] = true
         }
 
-        // Fill layered colored sand blocks in the upper chamber, conserving exact per-color counts.
-        val blockRows = 2
+        // Fill 3 layered colored sand blocks across the upper 60% of the chamber.
+        val blockRows = 3
         val colsPerRow = colorCount
         val counts = IntArray(colorCount + 1)
-        val marginX = 6
+        val marginX = 4
         val usableW = width - marginX * 2
         val blockW = (usableW / colsPerRow).coerceAtLeast(10)
-        val blockH = 22
+        val blockH = 20
 
         val colorOrder = (1..colorCount).toMutableList()
         for (br in 0 until blockRows) {
-            // Deterministic shuffle per layer so upper and lower layers have different color positions.
             for (i in colorOrder.lastIndex downTo 1) {
                 rng = mix64(rng)
                 val j = ((rng ushr 1) % (i + 1)).toInt()
@@ -184,12 +200,12 @@ class SandDropPuzzleController(
                 colorOrder[i] = colorOrder[j]
                 colorOrder[j] = tmp
             }
-            val startY = 8 + br * (blockH + 3)
+            val startY = 4 + br * (blockH + 2)
             for (bc in 0 until colsPerRow) {
                 val color = ColorId(colorOrder[bc])
                 val startX = marginX + bc * blockW + 1
                 val endX = (startX + blockW - 2).coerceAtMost(width - marginX)
-                for (r in startY until (startY + blockH).coerceAtMost(height - 20)) {
+                for (r in startY until (startY + blockH).coerceAtMost(height - 16)) {
                     for (c in startX until endX) {
                         val idx = r * width + c
                         if (!walls[idx]) {
@@ -201,7 +217,8 @@ class SandDropPuzzleController(
             }
         }
 
-        val pitHalfW = 13
+        // Size pits with generous spacing so they can slide without colliding immediately.
+        val pitHalfW = ((width / (colorCount * 2 + 2))).coerceIn(8, 12)
         val spacing = width / (colorCount + 1)
         val pits = (1..colorCount).map { colorVal ->
             SandDropPit(

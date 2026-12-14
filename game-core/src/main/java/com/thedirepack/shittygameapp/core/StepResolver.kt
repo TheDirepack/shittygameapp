@@ -28,14 +28,20 @@ internal object StepResolver {
         val removals = mutableListOf<CellRemoval>()
         val survivingJobs = mutableListOf<ActiveJob>()
 
-        for (job in state.activeJobs) {
+        state.activeJobs.forEachIndexed { slotIndex, job ->
             val currentGrid = PixelGrid(width, height, pixels.toList())
+            val slotCol = (slotIndex + 0.5) * width / state.maxActiveSlots.coerceAtLeast(1).toDouble()
             val target =
-                if (perimeterMode) TargetExposure.firstPerimeterReachableBottomUp(currentGrid, job.color)
+                if (perimeterMode) TargetExposure.nearestPerimeterReachable(
+                    grid = currentGrid,
+                    color = job.color,
+                    originRow = height.toDouble(),
+                    originCol = slotCol,
+                )
                 else TargetExposure.firstExposed(currentGrid, job.color)
             if (target == null) {
                 survivingJobs += job
-                continue
+                return@forEachIndexed
             }
             pixels[target.row * width + target.column] = null
             removals += CellRemoval(target, job.color, job.sourceId)

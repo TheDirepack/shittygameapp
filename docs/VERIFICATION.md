@@ -2,11 +2,11 @@
 
 ## Result
 
-- **1180 tests completed, 0 failures, 0 errors, 0 skipped.**
+- **1181 tests completed, 0 failures, 0 errors, 0 skipped.**
 - `:app:lintDebug` completed successfully.
 - `:app:assembleDebug` completed successfully and produced `app/build/outputs/apk/debug/app-debug.apk`.
 
-The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 49, level-generation 47, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 303, rules-flow 144, rules-action 275, session 41, verification 64, app 6.
+The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 49, level-generation 47, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 303, rules-flow 145, rules-action 275, session 41, verification 64, app 6.
 
 ## Command
 
@@ -35,8 +35,8 @@ The standard registry contains 19 working modes: `ant_art`, `stack_sort`, `arrow
 `app/build/outputs/apk/debug/app-debug.apk` was installed and exercised live on the local Android emulator (`ConstructionCalc_API_36`, `emulator-5554`, Android 16.0, x86_64, 1080x2340) through `device_open`, `agent-device`, and `device_screenshot`:
 
 - **Mode Selector**: renders a 2-column visual grid with custom Compose `Canvas` artwork previews for the playable games (`Ant Art`, `Stack Sort`, `Sand Blocks`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Merge Drop`), whole-card navigation, and no placeholders.
-- **Ant Art**: renders a crisp gapless 16×16 `Canvas` pixel-art `Apple` (`Art Maps` default, no gray empty-cell grid) with 3 distinct colors on top of the 4-column crate grid (`4`, `8`, `7`, `8`); dispatching Lane 3 ate 8 matching pixels from the bottom perimeter while keeping the Apple silhouette intact (`108 -> 100 pixels left`, no melting puddle on `Art Maps`/`Symmetric`).
-- **Sand Blocks**: renders fine-grained cellular-automata sand directly into a `Bitmap` pixel buffer with organic grain speckle and zero checkerboard pattern. Verified both **Drop Puzzle** (`96×128` fine sand dunes draining into draggable colored pits: `38%`, `33%`, `28%`, `0/3 pits • 52s`) and **Endless** (`100×160` fine sand pyramid beneath a smooth falling L-block).
+- **Ant Art**: renders a crisp gapless 16×16 `Canvas` pixel-art `Apple` (`Art Maps` default, no gray empty-cell grid) with 3 distinct colors on top of the 4-column crate grid (`4`, `8`, `7`, `8`); each active slot targets the perimeter-reachable matching pixel nearest in Euclidean distance to that slot's horizontal node position while keeping the Apple silhouette intact.
+- **Sand Blocks**: renders fine-grained cellular-automata sand directly into a `Bitmap` pixel buffer with organic grain speckle and zero checkerboard pattern. Verified **Drop Puzzle** (full-screen non-fixed-aspect-ratio chamber with angled upper funnel shelves, uninterrupted dragging via `rememberUpdatedState`, non-overlapping pit collision, and fill `%` drawn directly inside each pit) and **Endless** (`100×160` fine sand pyramid beneath a smooth falling L-block).
 - **Stack Sort**: starts Level 1 on a thoroughly mixed 4-color + 2-empty-buffer challenge board (`StackSortChallengeGenerator`) using the upgraded 12-color high-contrast `ArtPalette` with glossy liquid gradients, animated bottle lift/tilt + liquid pour arc, and async IO saves.
 - **Merge Drop & process recreation**: swipe-only 4×4 board with `Undo` and `Next level` (earlier force-stop/relaunch check verified process-recreation restore and `ModeTopBar` status-bar clearance).
 

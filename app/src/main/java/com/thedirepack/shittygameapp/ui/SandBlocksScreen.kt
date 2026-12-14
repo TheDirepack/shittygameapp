@@ -1,9 +1,8 @@
 package com.thedirepack.shittygameapp.ui
 
 import android.graphics.Bitmap
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -177,6 +177,20 @@ private fun DropPuzzleView(
         Bitmap.createBitmap(state.width, state.height, Bitmap.Config.ARGB_8888)
     }
     val argb = remember(state.width, state.height) { IntArray(state.width * state.height) }
+    val labelPaint = remember {
+        Paint().apply {
+            color = android.graphics.Color.WHITE
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+            isFakeBoldText = true
+            textSize = 36f
+            setShadowLayer(4f, 0f, 2f, android.graphics.Color.BLACK)
+        }
+    }
+
+    // Keep latest pit positions readable inside pointerInput WITHOUT restarting the drag gesture on every grain collected!
+    val currentPits by rememberUpdatedState(state.pits)
+    val currentActivePitId by rememberUpdatedState(state.activePitId)
     var draggingPitId by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -188,19 +202,17 @@ private fun DropPuzzleView(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
         ) {
             Canvas(
                 modifier = Modifier
-                    .aspectRatio(state.width.toFloat() / (state.height + 24f))
                     .fillMaxSize()
                     .clip(RoundedCornerShape(14.dp))
-                    .pointerInput(state.outcome, state.pits) {
+                    .pointerInput(state.outcome) {
                         if (state.outcome != Outcome.RUNNING) return@pointerInput
                         detectDragGestures(
                             onDragStart = { offset ->
                                 val gridX = ((offset.x / size.width) * state.width).toInt()
-                                val nearest = state.pits
+                                val nearest = currentPits
                                     .filter { !it.isFull }
                                     .minByOrNull { kotlin.math.abs(it.centerX - gridX) }
                                 draggingPitId = nearest?.id
@@ -213,19 +225,25 @@ private fun DropPuzzleView(
                                 onMovePitTo(draggingPitId, gridX)
                             },
                             onDragEnd = { draggingPitId = null },
+                            onDragCancel = { draggingPitId = null },
                         )
                     }
-                    .pointerInput(state.outcome, state.pits) {
+                    .pointerInput(state.outcome) {
                         if (state.outcome != Outcome.RUNNING) return@pointerInput
                         detectTapGestures { offset ->
                             val gridX = ((offset.x / size.width) * state.width).toInt()
-                            onMovePitTo(state.activePitId, gridX)
+                            val hitPit = currentPits.firstOrNull { !it.isFull && gridX in it.minX..it.maxX }
+                            if (hitPit != null) {
+                                onSelectPit(hitPit.id)
+                            } else {
+                                onMovePitTo(currentActivePitId, gridX)
+                            }
                         }
                     },
             ) {
-                val fieldH = size.height * (state.height.toFloat() / (state.height + 24f))
+                val pitRailH = (size.height * 0.14f).coerceIn(110f, 190f)
+                val fieldH = (size.height - pitRailH).coerceAtLeast(1f)
                 val pitRailTop = fieldH
-                val pitRailH = size.height - fieldH
 
                 // Render fine-grained sand + walls into pixel buffer.
                 renderFineSandToBuffer(
@@ -250,22 +268,28 @@ private fun DropPuzzleView(
                     size = Size(size.width, pitRailH),
                 )
 
-                // Draggable colored pits with live sand fill levels.
+                // Non-overlapping draggable colored pits with percentage rendered directly inside each pit.
                 val scaleX = size.width / state.width.toFloat()
                 for (pit in state.pits) {
                     val left = pit.minX * scaleX
                     val pitW = (pit.maxX - pit.minX + 1) * scaleX
                     val pitColor = ArtPalette.colorFor(pit.color)
                     val isSelected = pit.id == state.activePitId
-                    val pitH = pitRailH * 0.78f
+                    val pitH = pitRailH * 0.80f
                     val pitTop = pitRailTop + pitRailH * 0.10f
 
                     if (pit.isFull) {
                         drawRoundRect(
-                            color = pitColor.copy(alpha = 0.25f),
+                            color = pitColor.copy(alpha = 0.28f),
                             topLeft = Offset(left, pitTop),
                             size = Size(pitW, pitH),
-                            cornerRadius = CornerRadius(10f, 10f),
+                            cornerRadius = CornerRadius(12f, 12f),
+                        )
+                        drawContext.canvas.nativeCanvas.drawText(
+                            "✓",
+                            left + pitW / 2f,
+                            pitTop + pitH / 2f + 12f,
+                            labelPaint,
                         )
                         continue
                     }
@@ -275,7 +299,7 @@ private fun DropPuzzleView(
                         color = Color(0xFF0C101C),
                         topLeft = Offset(left, pitTop),
                         size = Size(pitW, pitH),
-                        cornerRadius = CornerRadius(10f, 10f),
+                        cornerRadius = CornerRadius(12f, 12f),
                     )
                     // Rising sand fill inside pit.
                     val fillH = (pitH - 6f) * pit.fillFraction
@@ -284,7 +308,7 @@ private fun DropPuzzleView(
                             color = pitColor,
                             topLeft = Offset(left + 3f, pitTop + pitH - 3f - fillH),
                             size = Size((pitW - 6f).coerceAtLeast(1f), fillH),
-                            cornerRadius = CornerRadius(6f, 6f),
+                            cornerRadius = CornerRadius(8f, 8f),
                         )
                     }
                     // Colored pit rim / walls.
@@ -292,8 +316,15 @@ private fun DropPuzzleView(
                         color = if (isSelected) Color.White else pitColor,
                         topLeft = Offset(left, pitTop),
                         size = Size(pitW, pitH),
-                        cornerRadius = CornerRadius(10f, 10f),
-                        style = Stroke(width = if (isSelected) 5f else 3.5f),
+                        cornerRadius = CornerRadius(12f, 12f),
+                        style = Stroke(width = if (isSelected) 5.5f else 3.5f),
+                    )
+                    // Percentage directly inside the pit.
+                    drawContext.canvas.nativeCanvas.drawText(
+                        "${(pit.fillFraction * 100).toInt()}%",
+                        left + pitW / 2f,
+                        pitTop + pitH / 2f + 12f,
+                        labelPaint,
                     )
                 }
 
@@ -302,42 +333,6 @@ private fun DropPuzzleView(
                     color = Color(0xFF3949AB).copy(alpha = 0.5f),
                     style = Stroke(width = 4f),
                 )
-            }
-        }
-
-        // Quick pit-selector strip so players can pick which colored pit to slide.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-            state.pits.forEach { pit ->
-                val active = pit.id == state.activePitId
-                val color = ArtPalette.colorFor(pit.color)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (pit.isFull) color.copy(alpha = 0.25f) else color)
-                        .border(
-                            width = if (active) 3.dp else 1.dp,
-                            color = if (active) Color.White else Color.White.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(10.dp),
-                        )
-                        .pointerInput(pit.id, pit.isFull) {
-                            if (!pit.isFull) {
-                                detectTapGestures { onSelectPit(pit.id) }
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = if (pit.isFull) "✓" else "${(pit.fillFraction * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                }
             }
         }
 
