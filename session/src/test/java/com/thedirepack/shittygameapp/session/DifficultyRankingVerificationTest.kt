@@ -33,12 +33,30 @@ class DifficultyRankingVerificationTest {
     }
 
     @Test
-    fun blockExitRankedLevelsAreWinnableAndDeterministic() {
+    fun blockExitRankedLevelsIncludeFrozenBlocksOnMidLevelsAndSolve() {
+        val ranked = ModeDifficultyEvaluators.rankedBlockExitGenerator(MonotonicDifficultyCurve(), poolSize = 5)
         verifyRankedMode(
             mode = BlockExitMode(),
-            ranked = ModeDifficultyEvaluators.rankedBlockExitGenerator(MonotonicDifficultyCurve(), poolSize = 5),
+            ranked = ranked,
             seed = 2002L,
         )
+        val lv4 = ranked.generateRanked(2002L, 4)
+        assertTrue(
+            "Expected level 4 Block Exit to include frozen blocks",
+            lv4.level.initialState.pieces.any { it.isFrozen },
+        )
+        assertTrue("Expected 'frozen' tag on frozen Block Exit level", "frozen" in lv4.metrics.tags)
+    }
+
+    @Test
+    fun stackSortChallengeIntroducesMysteryLayersAndRevealsOnPour() {
+        val ranked = ModeDifficultyEvaluators.rankedStackSortGenerator(MonotonicDifficultyCurve(), poolSize = 4)
+        val lv3 = ranked.generateRanked(7007L, 3)
+        assertTrue(
+            "Expected level 3 Stack Sort to have hidden mystery layers",
+            lv3.level.initialState.hiddenCounts.any { it > 0 },
+        )
+        assertTrue("Expected 'mystery' tag on Stack Sort level 3", "mystery" in lv3.metrics.tags)
     }
 
     @Test

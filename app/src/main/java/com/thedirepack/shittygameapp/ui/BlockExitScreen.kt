@@ -1,5 +1,7 @@
 package com.thedirepack.shittygameapp.ui
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -35,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -167,6 +170,13 @@ private fun BlockExitBoardCanvas(
 ) {
     val latestState by rememberUpdatedState(uiState.state)
     var activePieceId by remember { mutableStateOf<String?>(null) }
+    val frostTextPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            color = android.graphics.Color.WHITE
+        }
+    }
 
     Canvas(
         modifier = modifier.pointerInput(Unit) {
@@ -339,6 +349,43 @@ private fun BlockExitBoardCanvas(
                         size = Size(cellW - 12f, 20f),
                     )
                 }
+            }
+
+            // Icy frost shell + countdown badge for frozen blocks
+            if (piece.isFrozen) {
+                for (cell in piece.cells) {
+                    val left = wallPad + cell.column * cellW + 4f
+                    val top = wallPad + cell.row * cellH + 4f
+                    val w = cellW - 8f
+                    val h = cellH - 8f
+                    drawRoundRect(
+                        color = Color(0xFFB3E5FC).copy(alpha = 0.48f),
+                        topLeft = Offset(left, top),
+                        size = Size(w, h),
+                        cornerRadius = CornerRadius(cellMin * 0.18f, cellMin * 0.18f),
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFE1F5FE),
+                        topLeft = Offset(left + 2f, top + 2f),
+                        size = Size(w - 4f, h - 4f),
+                        cornerRadius = CornerRadius(cellMin * 0.15f, cellMin * 0.15f),
+                        style = Stroke(width = 3.5f),
+                    )
+                }
+                val avgX = piece.cells.map { wallPad + (it.column + 0.5f) * cellW }.average().toFloat()
+                val avgY = piece.cells.map { wallPad + (it.row + 0.5f) * cellH }.average().toFloat()
+                drawCircle(
+                    color = Color(0xFF0277BD).copy(alpha = 0.90f),
+                    radius = cellMin * 0.30f,
+                    center = Offset(avgX, avgY),
+                )
+                frostTextPaint.textSize = cellMin * 0.30f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "❄${piece.freezeRemaining}",
+                    avgX,
+                    avgY + frostTextPaint.textSize * 0.35f,
+                    frostTextPaint,
+                )
             }
         }
     }

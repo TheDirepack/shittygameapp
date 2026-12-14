@@ -64,11 +64,20 @@ class StackSortChallengeGenerator : ModeLevelGenerator<StackSortState, StackSort
                 "for seed=$seed levelIndex=$levelIndex"
         }
 
+        val mysteryDepth = if (levelIndex >= 2) (1 + (levelIndex - 2) / 3).coerceAtMost(2) else 0
+        val hiddenCounts = if (mysteryDepth == 0) {
+            emptyList()
+        } else {
+            selected.stacks.map { stack ->
+                if (stack.size <= 1) 0 else minOf(stack.size - 1, mysteryDepth)
+            }
+        }
         val initialState = StackSortState(
             stacks = selected.stacks,
             capacity = COLOR_CAPACITY,
             undoHistory = emptyList(),
             outcome = Outcome.RUNNING,
+            hiddenCounts = hiddenCounts,
         )
         val witness = selected.witness.map { GameWitnessStep.Action(it) }
         val level = GameLevel(

@@ -72,8 +72,10 @@ data class SandTray(
     val filled: Int = 0,
     val axisLock: TrayAxisLock = TrayAxisLock.FREE,
     val pouringNow: Boolean = false,
+    val freezeRemaining: Int = 0,
 ) {
     val isFull: Boolean get() = filled >= capacity
+    val isFrozen: Boolean get() = freezeRemaining > 0
     val fillFraction: Float get() = if (capacity <= 0) 1f else (filled.toFloat() / capacity).coerceIn(0f, 1f)
     val area: Int get() = widthCells * heightCells
 
@@ -125,7 +127,7 @@ class SandDropPuzzleController(
     fun selectTray(trayId: String?) {
         val s = currentState
         if (s.outcome != Outcome.RUNNING) return
-        if (trayId == null || s.trays.any { it.id == trayId && !it.isFull }) {
+        if (trayId == null || s.trays.any { it.id == trayId && !it.isFull && !it.isFrozen }) {
             currentState = s.copy(activeTrayId = trayId)
         }
     }
@@ -138,7 +140,7 @@ class SandDropPuzzleController(
         val s = currentState
         if (s.outcome != Outcome.RUNNING) return false
         if (dCol == 0 && dRow == 0) return false
-        val idx = s.trays.indexOfFirst { it.id == trayId && !it.isFull }
+        val idx = s.trays.indexOfFirst { it.id == trayId && !it.isFull && !it.isFrozen }
         if (idx < 0) return false
         val tray = s.trays[idx]
         if (tray.axisLock == TrayAxisLock.HORIZONTAL && dRow != 0) return false
@@ -193,9 +195,14 @@ class SandDropPuzzleController(
         // 2. Any active tray directly below a tank (row == tankBottom) drains matching sand
         //    with generous funnel pull (±3 grain cols leeway) so sand flows naturally without stranding.
         val trays = s.trays.toMutableList()
+        var newlyClearedCount = 0
         for (i in trays.indices) {
             val tray = trays[i]
             if (tray.isFull) {
+                if (tray.pouringNow) trays[i] = tray.copy(pouringNow = false)
+                continue
+            }
+            if (tray.isFrozen) {
                 if (tray.pouringNow) trays[i] = tray.copy(pouringNow = false)
                 continue
             }
@@ -244,10 +251,23 @@ class SandDropPuzzleController(
                 }
             }
 
+            val nextFilled = tray.filled + totalDrained
+            if (nextFilled >= tray.capacity) {
+                newlyClearedCount++
+            }
             trays[i] = tray.copy(
-                filled = tray.filled + totalDrained,
-                pouringNow = totalDrained > 0 && (tray.filled + totalDrained) < tray.capacity,
+                filled = nextFilled,
+                pouringNow = totalDrained > 0 && nextFilled < tray.capacity,
             )
+        }
+
+        if (newlyClearedCount > 0) {
+            for (i in trays.indices) {
+                val t = trays[i]
+                if (t.freezeRemaining > 0) {
+                    trays[i] = t.copy(freezeRemaining = (t.freezeRemaining - newlyClearedCount).coerceAtLeast(0))
+                }
+            }
         }
 
         val nextTicks = (s.remainingTicks - 1).coerceAtLeast(0)
@@ -512,8 +532,14 @@ class SandDropPuzzleController(
             }
         }
 
+        val frozenTrayBudget = if (levelIndex >= 2) (1 + (levelIndex - 2) / 3).coerceAtMost(2) else 0
         val trays = trayBlueprints.mapIndexed { idx, bp ->
             val colorVal = palette[bp.colorSlot % colorCount]
+            val freeze = if (frozenTrayBudget > 0 && idx >= trayBlueprints.size - frozenTrayBudget && idx > 0) {
+                if (levelIndex >= 4 && idx == trayBlueprints.lastIndex) 2 else 1
+            } else {
+                0
+            }
             SandTray(
                 id = "tray_${idx + 1}",
                 color = ColorId(colorVal),
@@ -523,6 +549,7 @@ class SandDropPuzzleController(
                 heightCells = bp.h,
                 capacity = capacities[idx],
                 axisLock = bp.lock,
+                freezeRemaining = freeze,
             )
         }
 

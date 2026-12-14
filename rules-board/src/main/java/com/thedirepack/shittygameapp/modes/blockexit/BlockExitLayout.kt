@@ -149,10 +149,32 @@ internal object BlockExitLayoutBuilder {
             pieces += placed!!.first
         }
 
+        // Assign frozen ice counters on levelIndex >= 2 to later-exiting pieces.
+        // Because `placedWithExit` is ordered reverse-of-witness, a piece at exitRank `r`
+        // (0 = exits first) has `r` pieces guaranteed to exit before it, so freeze <= r is
+        // 100% solvable by construction.
+        val freezeBudget = if (levelIndex >= 2) (1 + (levelIndex - 2) / 3).coerceAtMost(3) else 0
+        val frozenById = HashMap<String, Int>()
+        if (freezeBudget > 0 && placedWithExit.size >= 2) {
+            val exitOrdered = placedWithExit.asReversed()
+            var assigned = 0
+            for (exitRank in exitOrdered.indices.reversed()) {
+                if (assigned >= freezeBudget || exitRank <= 0) break
+                val piece = exitOrdered[exitRank].first
+                val freezeCount = minOf(exitRank, 1 + (levelIndex / 3).coerceAtMost(2))
+                frozenById[piece.id] = freezeCount
+                assigned++
+            }
+        }
+        val finalPieces = pieces.map { p ->
+            val freeze = frozenById[p.id] ?: 0
+            if (freeze > 0) p.copy(freezeRemaining = freeze) else p
+        }
+
         val witness = placedWithExit.asReversed().map { (piece, exit) ->
             BlockExitAction.Slide(piece.id, exit.side, size * 2)
         }
-        return Layout(size, size, exits, pieces, witness)
+        return Layout(size, size, exits, finalPieces, witness)
     }
 
     /** Guaranteed-solvable minimal board, used only if randomized construction keeps failing. */

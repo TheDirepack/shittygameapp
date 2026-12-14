@@ -74,10 +74,22 @@ class StackSortController(
                     StackSortRules.applyTransfer(s.stacks, s.capacity, action.fromIndex, action.toIndex)
                 val move = StackSortMove(action.fromIndex, action.toIndex, count, color)
                 val won = StackSortRules.isWon(newStacks, s.capacity)
+                val nextHidden = if (s.hiddenCounts.isEmpty()) {
+                    emptyList()
+                } else {
+                    s.hiddenCounts.mapIndexed { idx, hidden ->
+                        if (idx == action.fromIndex) {
+                            hidden.coerceAtMost((newStacks[idx].size - 1).coerceAtLeast(0))
+                        } else {
+                            hidden
+                        }
+                    }
+                }
                 currentState = s.copy(
                     stacks = newStacks,
                     undoHistory = s.undoHistory + move,
                     outcome = if (won) Outcome.WON else Outcome.RUNNING,
+                    hiddenCounts = nextHidden,
                 )
                 GameActionResult(accepted = true, state = currentState, rejectionCode = null)
             }

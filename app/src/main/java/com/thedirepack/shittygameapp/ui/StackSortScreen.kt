@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.thedirepack.shittygameapp.R
 import com.thedirepack.shittygameapp.core.Outcome
@@ -228,20 +230,40 @@ fun StackSortScreen(
                                             contentAlignment = Alignment.BottomCenter,
                                         ) {
                                             if (colorId != null && fillScale > 0.02f) {
+                                                val isMystery = slot < state.hiddenCountFor(stackIndex)
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .height((36f * fillScale).dp)
                                                         .background(
-                                                            Brush.verticalGradient(
-                                                                colors = listOf(
-                                                                    ArtPalette.highlightForIndex(colorId),
-                                                                    ArtPalette.colorForIndex(colorId),
-                                                                    ArtPalette.colorForIndex(colorId),
-                                                                ),
-                                                            ),
+                                                            if (isMystery) {
+                                                                Brush.verticalGradient(
+                                                                    colors = listOf(
+                                                                        Color(0xFF37474F),
+                                                                        Color(0xFF263238),
+                                                                    ),
+                                                                )
+                                                            } else {
+                                                                Brush.verticalGradient(
+                                                                    colors = listOf(
+                                                                        ArtPalette.highlightForIndex(colorId),
+                                                                        ArtPalette.colorForIndex(colorId),
+                                                                        ArtPalette.colorForIndex(colorId),
+                                                                    ),
+                                                                )
+                                                            },
                                                         ),
-                                                )
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    if (isMystery) {
+                                                        Text(
+                                                            text = "?",
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color(0xFFB0BEC5),
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }

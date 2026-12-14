@@ -51,14 +51,18 @@ object ModeDifficultyEvaluators {
     val blockExitEvaluator: LevelDifficultyEvaluator<BlockExitState, BlockExitAction> =
         WitnessDifficultyEvaluator(
             actionScale = 18.0,
-            actionWeight = 0.55,
+            actionWeight = 0.50,
             workWeight = 0.0,
-            complexityWeight = 0.45,
+            complexityWeight = 0.50,
             stateComplexity = { st ->
                 val pieceFactor = (st.pieces.size - 2.0) / 7.0
                 val blockerFactor = st.pieces.count { !it.required } / 4.0
+                val frozenFactor = st.pieces.sumOf { it.freezeRemaining } / 5.0
                 val exitFactor = (st.exits.size - 1.0) / 5.0
-                (pieceFactor * 0.50 + blockerFactor * 0.30 + exitFactor * 0.20).coerceIn(0.0, 1.0)
+                (pieceFactor * 0.35 + blockerFactor * 0.25 + frozenFactor * 0.25 + exitFactor * 0.15).coerceIn(0.0, 1.0)
+            },
+            tagExtractor = { st, _ ->
+                if (st.pieces.any { it.isFrozen }) setOf("frozen") else emptySet()
             },
         )
 
@@ -148,7 +152,11 @@ object ModeDifficultyEvaluators {
                 }
                 val maxTransitions = (nonEmpty.size * 3).coerceAtLeast(1)
                 val entropyFactor = transitions.toDouble() / maxTransitions
-                (colorFactor * 0.55 + entropyFactor * 0.45).coerceIn(0.0, 1.0)
+                val hiddenFactor = st.hiddenCounts.sum().toDouble() / (nonEmpty.size * 2).coerceAtLeast(1)
+                (colorFactor * 0.45 + entropyFactor * 0.35 + hiddenFactor * 0.20).coerceIn(0.0, 1.0)
+            },
+            tagExtractor = { st, _ ->
+                if (st.hiddenCounts.any { it > 0 }) setOf("mystery") else emptySet()
             },
         )
 

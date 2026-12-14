@@ -18,10 +18,14 @@ data class StackSortState(
     val capacity: Int,
     val undoHistory: List<StackSortMove>,
     override val outcome: Outcome,
+    val hiddenCounts: List<Int> = emptyList(),
 ) : ModeState {
     init {
         require(capacity >= 1) { "capacity must be >= 1" }
         require(stacks.size >= 2) { "at least two stacks are required" }
+        require(hiddenCounts.isEmpty() || hiddenCounts.size == stacks.size) {
+            "hiddenCounts must be empty or match stacks.size"
+        }
         for ((index, stack) in stacks.withIndex()) {
             require(stack.size <= capacity) { "stack $index exceeds capacity $capacity" }
             require(stack.all { it >= 1 }) { "stack $index contains a non-positive palette id" }
@@ -31,4 +35,8 @@ data class StackSortState(
             require(move.toIndex < stacks.size) { "undo move references stack ${move.toIndex} out of range" }
         }
     }
+
+    /** Number of bottom layers hidden as mystery '?' bands in [stackIndex]. */
+    fun hiddenCountFor(stackIndex: Int): Int =
+        hiddenCounts.getOrElse(stackIndex) { 0 }.coerceIn(0, (stacks[stackIndex].size - 1).coerceAtLeast(0))
 }

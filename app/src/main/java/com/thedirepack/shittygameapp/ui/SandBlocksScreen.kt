@@ -387,6 +387,41 @@ private fun DropPuzzleBoardView(
                         )
                     }
 
+                    if (tray.isFrozen) {
+                        drawRoundRect(
+                            color = Color(0xFFB3E5FC).copy(alpha = 0.52f),
+                            topLeft = Offset(left, top),
+                            size = Size(tw, th),
+                            cornerRadius = CornerRadius(14f, 14f),
+                        )
+                        drawRoundRect(
+                            color = Color(0xFFE1F5FE),
+                            topLeft = Offset(left + 2f, top + 2f),
+                            size = Size(tw - 4f, th - 4f),
+                            cornerRadius = CornerRadius(12f, 12f),
+                            style = Stroke(width = 4f),
+                        )
+                        val cx = left + tw / 2f
+                        val cy = top + th / 2f
+                        drawCircle(
+                            color = Color(0xFF0277BD).copy(alpha = 0.92f),
+                            radius = (layout.cellSize * 0.30f).coerceIn(16f, 26f),
+                            center = Offset(cx, cy),
+                        )
+                        val frostPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            textAlign = android.graphics.Paint.Align.CENTER
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            color = android.graphics.Color.WHITE
+                            textSize = (layout.cellSize * 0.30f).coerceIn(16f, 26f)
+                        }
+                        drawContext.canvas.nativeCanvas.drawText(
+                            "❄${tray.freezeRemaining}",
+                            cx,
+                            cy + frostPaint.textSize * 0.35f,
+                            frostPaint,
+                        )
+                    }
+
                     if (tray.axisLock != TrayAxisLock.FREE) {
                         val symbol = if (tray.axisLock == TrayAxisLock.HORIZONTAL) "↔" else "↕"
                         drawContext.canvas.nativeCanvas.drawText(

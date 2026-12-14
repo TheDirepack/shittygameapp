@@ -72,6 +72,9 @@ class BlockExitController(
     ): GameActionResult<BlockExitState> {
         val piece = s.pieces.firstOrNull { it.id == action.pieceId }
             ?: return rejected(s, BlockExitRejection.PIECE_NOT_FOUND)
+        if (piece.isFrozen) {
+            return rejected(s, BlockExitRejection.FROZEN)
+        }
         if (action.distance < 1) {
             return rejected(s, BlockExitRejection.INVALID_DISTANCE)
         }
@@ -88,7 +91,13 @@ class BlockExitController(
             }
             is BlockExitRules.SlideOutcome.Exited -> {
                 val without = BlockExitRules.removeFromBoard(s, piece.id)
-                val newPieces = without.pieces
+                val newPieces = without.pieces.map { remaining ->
+                    if (remaining.freezeRemaining > 0) {
+                        remaining.copy(freezeRemaining = remaining.freezeRemaining - 1)
+                    } else {
+                        remaining
+                    }
+                }
                 val won = newPieces.none { it.required }
                 val finalOutcome = if (won) Outcome.WON else s.outcome
                 val changes = buildList {

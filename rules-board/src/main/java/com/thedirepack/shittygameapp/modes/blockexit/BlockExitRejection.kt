@@ -22,6 +22,9 @@ enum class BlockExitRejection {
 
     /** [BlockExitAction.Undo] with an empty undo stack. */
     NOTHING_TO_UNDO,
+
+    /** The target piece is frozen in ice until other pieces exit and thaw it. */
+    FROZEN,
     ;
 
     val code: String get() = name
