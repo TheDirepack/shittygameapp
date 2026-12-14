@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.sandblocks.SandBlocksController
 import com.thedirepack.shittygameapp.modes.sandblocks.SandBlocksState
+import com.thedirepack.shittygameapp.modes.sandblocks.SandDropPuzzleController
+import com.thedirepack.shittygameapp.modes.sandblocks.SandDropPuzzleState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,70 +15,134 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+enum class SandSubMode {
+    DROP_PUZZLE,
+    ENDLESS_SAND,
+}
+
 data class SandBlocksUiState(
-    val runIndex: Int,
-    val state: SandBlocksState,
+    val subMode: SandSubMode,
+    val levelIndex: Int,
+    val dropState: SandDropPuzzleState,
+    val endlessState: SandBlocksState,
 )
 
 class SandBlocksViewModel(application: Application) : AndroidViewModel(application) {
-    private var runIndex = 0
-    private var controller = SandBlocksController(seed = BASE_SEED)
+    private var subMode = SandSubMode.DROP_PUZZLE
+    private var levelIndex = 0
+    private var dropController = SandDropPuzzleController(seed = BASE_SEED, levelIndex = 0)
+    private var endlessController = createFineEndless(BASE_SEED)
     private var inBackground = true
 
-    private val _uiState = MutableStateFlow(SandBlocksUiState(runIndex, controller.state))
+    private val _uiState = MutableStateFlow(buildUiState())
     val uiState: StateFlow<SandBlocksUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
             while (isActive) {
                 delay(STEP_INTERVAL_MS)
-                if (!inBackground && controller.state.outcome == Outcome.RUNNING) {
-                    controller.step()
-                    publish()
+                if (!inBackground) {
+                    when (subMode) {
+                        SandSubMode.DROP_PUZZLE -> {
+                            if (dropController.state.outcome == Outcome.RUNNING) {
+                                dropController.step()
+                                publish()
+                            }
+                        }
+                        SandSubMode.ENDLESS_SAND -> {
+                            if (endlessController.state.outcome == Outcome.RUNNING) {
+                                endlessController.step()
+                                publish()
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
+    fun selectSubMode(mode: SandSubMode) {
+        if (subMode != mode) {
+            subMode = mode
+            publish()
+        }
+    }
+
+    fun selectPit(pitId: String?) {
+        dropController.selectPit(pitId)
+        publish()
+    }
+
+    fun movePitTo(pitId: String?, targetX: Int) {
+        dropController.movePitTo(pitId, targetX)
+        publish()
+    }
+
     fun moveLeft() {
-        controller.moveHorizontal(-1)
+        endlessController.moveHorizontal(-1)
         publish()
     }
 
     fun moveRight() {
-        controller.moveHorizontal(1)
+        endlessController.moveHorizontal(1)
         publish()
     }
 
     fun rotate() {
-        controller.rotate()
+        endlessController.rotate()
         publish()
     }
 
     fun hardDrop() {
-        controller.hardDrop()
+        endlessController.hardDrop()
         publish()
     }
 
-    fun setSoftDrop(enabled: Boolean) {
-        controller.setSoftDrop(enabled)
+    fun restartLevel() {
+        when (subMode) {
+            SandSubMode.DROP_PUZZLE -> {
+                dropController = SandDropPuzzleController(seed = BASE_SEED, levelIndex = levelIndex)
+            }
+            SandSubMode.ENDLESS_SAND -> {
+                endlessController = createFineEndless(BASE_SEED + levelIndex * 0x9E3779B9L + 17L)
+            }
+        }
+        publish()
     }
 
-    fun restartLevel() {
-        runIndex++
-        controller = SandBlocksController(seed = BASE_SEED + runIndex * 0x9E3779B9L)
+    fun nextLevel() {
+        levelIndex++
+        dropController = SandDropPuzzleController(seed = BASE_SEED, levelIndex = levelIndex)
+        endlessController = createFineEndless(BASE_SEED + levelIndex * 0x9E3779B9L)
         publish()
     }
 
     fun setInBackground(background: Boolean) {
         inBackground = background
         if (background) {
-            controller.setSoftDrop(false)
+            endlessController.setSoftDrop(false)
         }
     }
 
+    private fun createFineEndless(seed: Long): SandBlocksController =
+        SandBlocksController(
+            seed = seed,
+            colorCount = 4,
+            width = 100,
+            height = 160,
+            grainScale = 10,
+        )
+
+    private fun buildUiState(): SandBlocksUiState =
+        SandBlocksUiState(
+            subMode = subMode,
+            levelIndex = levelIndex,
+            dropState = dropController.state,
+            endlessState = endlessController.state,
+        )
+
     private fun publish() {
-        _uiState.value = SandBlocksUiState(runIndex, controller.state)
+        _uiState.value = buildUiState()
     }
 
     private companion object {

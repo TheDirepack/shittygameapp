@@ -130,11 +130,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val generator = strategyById.getValue(strategyId)
         val seed = LevelSeeds.forLevel(BASE_SEED, levelIndex)
         val spec = generator.generate(seed, configFor(levelIndex))
+        val physics = if (strategyId == "falling") granularPhysics else null
         return AntArtGame(
             levelSpec = spec,
             restoredState = null,
             physicsMode = AntArtPhysicsMode.PERIMETER_BOTTOM_UP,
-            runtimePhysics = granularPhysics,
+            runtimePhysics = physics,
         ) to spec
     }
 
@@ -142,7 +143,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val snapshot = store.load() ?: return null
         val generator = strategyById[snapshot.generatorId] ?: return null
         if (generator.version != snapshot.generatorVersion) return null
-        // Upgrade legacy 9x9 or single-lane saves into the new 12x12 granular art map setup.
+        // Upgrade legacy small-grid or single-lane saves into the crisp 24x24 setup.
         if (snapshot.state.target.width != GRID_SIZE || snapshot.state.target.height != GRID_SIZE) {
             return null
         }
@@ -151,11 +152,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         return runCatching {
             val spec = generator.generate(snapshot.seed, configFor(snapshot.levelIndex))
+            val physics = if (snapshot.generatorId == "falling") granularPhysics else null
             AntArtGame(
                 levelSpec = spec,
                 restoredState = snapshot.state,
                 physicsMode = AntArtPhysicsMode.PERIMETER_BOTTOM_UP,
-                runtimePhysics = granularPhysics,
+                runtimePhysics = physics,
             ) to spec
         }.getOrNull()
     }
@@ -165,7 +167,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         width = GRID_SIZE,
         height = GRID_SIZE,
         colorCount = 4,
-        maxQuota = 6,
+        maxQuota = 8,
         activeSlots = 5,
         sourceLanes = SOURCE_LANES,
     )
@@ -217,8 +219,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val BASE_SEED = 0x51EED5L
         const val DEFAULT_STRATEGY_ID = "media-art"
-        const val AUTO_STEP_INTERVAL_MS = 160L
+        const val AUTO_STEP_INTERVAL_MS = 75L
         const val SOURCE_LANES = 4
-        const val GRID_SIZE = 12
+        const val GRID_SIZE = 16
     }
 }

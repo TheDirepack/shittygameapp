@@ -51,7 +51,7 @@ fun AntArtScreen(
             antProgress.snapTo(0f)
             antProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 150, easing = LinearEasing),
+                animationSpec = tween(durationMillis = 70, easing = LinearEasing),
             )
         }
     }
