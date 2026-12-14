@@ -22,11 +22,14 @@ import com.thedirepack.shittygameapp.ui.CollectRunScreen
 import com.thedirepack.shittygameapp.ui.ConnectPairsScreen
 import com.thedirepack.shittygameapp.ui.CrowdLaneScreen
 import com.thedirepack.shittygameapp.ui.MergeDropScreen
+import com.thedirepack.shittygameapp.ui.ParkingLoopScreen
 import com.thedirepack.shittygameapp.ui.RopeReleaseScreen
 import com.thedirepack.shittygameapp.ui.SandBlocksScreen
 import com.thedirepack.shittygameapp.ui.SandtrixScreen
+import com.thedirepack.shittygameapp.ui.ShapeBoardScreen
 import com.thedirepack.shittygameapp.ui.StackSortScreen
 import com.thedirepack.shittygameapp.ui.TowerWarScreen
+import com.thedirepack.shittygameapp.ui.TrayTriplesScreen
 
 /**
  * Canonical registry of every playable minigame exposed in the Mode Hub.
@@ -254,6 +257,70 @@ object AppGameRegistry {
                 drawRoundRect(Color(0xFF42A5F5), Offset(w * 0.46f, h * 0.24f), Size(w * 0.36f, h * 0.22f), CornerRadius(10f, 10f))
                 drawRoundRect(Color(0xFFFFA726), Offset(w * 0.46f, h * 0.52f), Size(w * 0.24f, h * 0.32f), CornerRadius(10f, 10f))
                 drawRoundRect(Color(0xFFAB47BC), Offset(w * 0.16f, h * 0.66f), Size(w * 0.26f, h * 0.18f), CornerRadius(10f, 10f))
+            },
+        ),
+        SimpleGamePlugin(
+            mode = PlayableMode.SHAPE_BOARD,
+            category = GameCategory.STRATEGY,
+            accentColor = Color(0xFFD49B54),
+            vmClass = ShapeBoardViewModel::class.java,
+            scoreBasedBadge = true,
+            render = { vm, onBack -> ShapeBoardScreen(viewModel = vm, onBack = onBack) },
+            previewDrawer = {
+                val w = size.width
+                val h = size.height
+                drawRect(Color(0xFF2B241E))
+                val cell = minOf(w, h) * 0.15f
+                val sx = (w - cell * 4) / 2f
+                val sy = (h - cell * 4) / 2f
+                val filled = setOf(0 to 0, 0 to 1, 0 to 2, 1 to 1, 2 to 2, 2 to 3, 3 to 2, 3 to 3)
+                for (r in 0 until 4) {
+                    for (c in 0 until 4) {
+                        val color = if ((r to c) in filled) Color(0xFFD49B54) else Color(0xFF3E342B)
+                        drawRoundRect(color, Offset(sx + c * cell + 2f, sy + r * cell + 2f), Size(cell - 4f, cell - 4f), CornerRadius(5f, 5f))
+                    }
+                }
+            },
+        ),
+        SimpleGamePlugin(
+            mode = PlayableMode.TRAY_TRIPLES,
+            category = GameCategory.PUZZLE,
+            accentColor = Color(0xFF81C784),
+            vmClass = TrayTriplesViewModel::class.java,
+            render = { vm, onBack -> TrayTriplesScreen(viewModel = vm, onBack = onBack) },
+            previewDrawer = {
+                val w = size.width
+                val h = size.height
+                drawRect(Color(0xFF283D2B))
+                val colors = listOf(Color(0xFFEF5350), Color(0xFF42A5F5), Color(0xFFFFCA28))
+                for (i in 0 until 3) {
+                    drawRoundRect(colors[i].copy(alpha = 0.5f), Offset(w * (0.18f + i * 0.22f), h * 0.22f), Size(w * 0.20f, h * 0.28f), CornerRadius(8f, 8f))
+                    drawRoundRect(colors[(i + 1) % 3], Offset(w * (0.20f + i * 0.22f), h * 0.16f), Size(w * 0.20f, h * 0.28f), CornerRadius(8f, 8f))
+                }
+                drawRoundRect(Color(0xFF4E342E), Offset(w * 0.10f, h * 0.66f), Size(w * 0.80f, h * 0.22f), CornerRadius(10f, 10f))
+                for (i in 0 until 3) {
+                    drawRoundRect(colors[i], Offset(w * (0.16f + i * 0.18f), h * 0.70f), Size(w * 0.14f, h * 0.14f), CornerRadius(6f, 6f))
+                }
+            },
+        ),
+        SimpleGamePlugin(
+            mode = PlayableMode.PARKING_LOOP,
+            category = GameCategory.STRATEGY,
+            accentColor = Color(0xFF42A5F5),
+            vmClass = ParkingLoopViewModel::class.java,
+            onBackgroundChanged = { vm, inBg -> vm.setInBackground(inBg) },
+            render = { vm, onBack -> ParkingLoopScreen(viewModel = vm, onBack = onBack) },
+            previewDrawer = {
+                val w = size.width
+                val h = size.height
+                drawRect(Color(0xFF1B2434))
+                val r = minOf(w, h) * 0.30f
+                val c = Offset(w / 2f, h / 2f)
+                drawCircle(Color(0xFF334157), r, c, style = Stroke(width = 16f))
+                drawCircle(Color(0xFFEF5350), 9f, Offset(c.x, c.y - r))
+                drawCircle(Color(0xFF42A5F5), 9f, Offset(c.x + r, c.y))
+                drawCircle(Color(0xFFFFCA28), 9f, Offset(c.x - r, c.y))
+                drawCircle(Color(0xFF66BB6A), 9f, Offset(c.x, c.y + r))
             },
         ),
         SimpleGamePlugin(

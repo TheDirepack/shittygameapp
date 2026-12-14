@@ -31,6 +31,12 @@
     <string name="mode_block_exit_desc">Slide colored blocks around obstacles and out through matching gates.</string>
     <string name="mode_arrow_escape_title">Arrow Escape</string>
     <string name="mode_arrow_escape_desc">Tap unblocked directional arrows in order to clear the maze.</string>
+    <string name="mode_shape_board_title">Shape Board</string>
+    <string name="mode_shape_board_desc">Fit polyomino shapes onto a 9x9 wood board to clear rows and columns.</string>
+    <string name="mode_tray_triples_title">Tray Triples</string>
+    <string name="mode_tray_triples_desc">Tap exposed layered tiles into the 7-slot tray to clear sets of three.</string>
+    <string name="mode_parking_loop_title">Parking Loop</string>
+    <string name="mode_parking_loop_desc">Dispatch queued cars onto a rotating ring to supply color-matched ports.</string>
     <string name="mode_merge_drop_title">Merge Drop</string>
     <string name="mode_merge_drop_desc">Swipe tiles on a 4x4 grid to merge matching values.</string>
 

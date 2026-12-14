@@ -35,6 +35,7 @@ data class RopeReleaseUiState(
 
 class RopeReleaseViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ModeSnapshotStore(application)
+    private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
     private val binding = GameBinding(RopeReleaseMode(), RopeReleaseGenerator())
 
@@ -130,7 +131,14 @@ class RopeReleaseViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun nextLevel() {
-        startLevel(session.level.levelIndex + 1)
+        val current = session.level.levelIndex
+        progressStore.recordWin(
+            modeId = PlayableMode.ROPE_RELEASE.id,
+            completedLevelIndex = current,
+            starsEarned = session.controller.state.collectedIds.size,
+        )
+        progressStore.saveCurrentLevel(PlayableMode.ROPE_RELEASE.id, current + 1)
+        startLevel(current + 1)
     }
 
     fun setInBackground(background: Boolean) {
@@ -170,7 +178,7 @@ class RopeReleaseViewModel(application: Application) : AndroidViewModel(applicat
 
     private companion object {
         const val BASE_SEED = 0x51EED5L
-        const val INITIAL_LEVEL_INDEX = 3 // Start directly on a pendulum swing puzzle.
+        const val INITIAL_LEVEL_INDEX = 0
         const val STEP_INTERVAL_MS = 16L
         const val SAVE_EVERY_TICKS = 6
     }

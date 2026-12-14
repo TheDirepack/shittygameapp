@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val store = GameSnapshotStore(application)
+    private val progressStore = HubProgressStore(application)
     private val mediaArtGenerator = MediaArtGenerator()
     private val strategies: List<LevelGenerator> = listOf(
         mediaArtGenerator,
@@ -102,6 +103,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun nextLevel() {
+        progressStore.recordWin(PlayableMode.ANT_ART.id, currentSpec.levelIndex)
+        progressStore.saveCurrentLevel(PlayableMode.ANT_ART.id, currentSpec.levelIndex + 1)
         startLevel(currentSpec.generatorId, currentSpec.levelIndex + 1)
     }
 
