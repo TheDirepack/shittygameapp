@@ -382,7 +382,8 @@ class SandDropPuzzleController(
                 )
             }
             1 -> {
-                // Twin-Tank 7x7: 2 separate top tanks (left 3-wide, right 3-wide), varied tray sizes + ↔ slider.
+                // Twin-Tank 7x7: 2 separate top tanks (left 3-wide, right 3-wide, bottom at row 2).
+                // Horizontal-locked trays sit on row 2 so they slide cleanly underneath both tanks!
                 boardCols = 7
                 boardRows = 7
                 colorCount = 4
@@ -391,9 +392,9 @@ class SandDropPuzzleController(
                     TankBlueprint(4, 0, 3, 2),
                 )
                 trayBlueprints = listOf(
-                    TrayBlueprint(0, 3, 2, 1, colorSlot = 0, lock = TrayAxisLock.HORIZONTAL),
-                    TrayBlueprint(5, 3, 2, 1, colorSlot = 1, lock = TrayAxisLock.HORIZONTAL),
-                    TrayBlueprint(2, 2, 2, 2, colorSlot = 2),
+                    TrayBlueprint(0, 2, 2, 1, colorSlot = 0, lock = TrayAxisLock.HORIZONTAL),
+                    TrayBlueprint(5, 2, 2, 1, colorSlot = 1, lock = TrayAxisLock.HORIZONTAL),
+                    TrayBlueprint(2, 3, 2, 2, colorSlot = 2),
                     TrayBlueprint(0, 5, 2, 2, colorSlot = 3),
                     TrayBlueprint(3, 5, 2, 2, colorSlot = 0),
                     TrayBlueprint(5, 5, 2, 2, colorSlot = 1),

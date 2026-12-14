@@ -63,11 +63,22 @@ class SandDropPuzzleControllerTest {
     }
 
     @Test
-    fun `horizontal-locked tray refuses vertical movement`() {
-        val controller = SandDropPuzzleController(seed = 42L, levelIndex = 1)
-        val locked = controller.state.trays.first { it.axisLock == TrayAxisLock.HORIZONTAL }
-        assertFalse(controller.trySlideTray(locked.id, 0, -1))
-        assertFalse(controller.trySlideTray(locked.id, 0, 1))
+    fun `horizontal-locked trays always start on a tank pouring row across all archetypes`() {
+        for (levelIdx in 0..7) {
+            val controller = SandDropPuzzleController(seed = 42L, levelIndex = levelIdx)
+            val state = controller.state
+            val tankBottomRows = state.tanks.map { it.gridRow + it.gridRowsSpan }.toSet()
+            for (tray in state.trays) {
+                if (tray.axisLock == TrayAxisLock.HORIZONTAL) {
+                    assertTrue(
+                        "level=$levelIdx tray=${tray.id} at row=${tray.row} cannot reach tank bottom rows $tankBottomRows",
+                        tray.row in tankBottomRows,
+                    )
+                    assertFalse(controller.trySlideTray(tray.id, 0, -1))
+                    assertFalse(controller.trySlideTray(tray.id, 0, 1))
+                }
+            }
+        }
     }
 
     @Test

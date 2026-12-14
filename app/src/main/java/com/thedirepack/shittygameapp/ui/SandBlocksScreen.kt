@@ -202,9 +202,9 @@ private fun DropPuzzleBoardView(
 
     val latestState by rememberUpdatedState(state)
     var draggingTrayId by remember { mutableStateOf<String?>(null) }
-    // Continuous sub-cell fractional offset for buttery-smooth live finger tracking.
-    var dragVisualOffsetCol by remember { mutableFloatStateOf(0f) }
-    var dragVisualOffsetRow by remember { mutableFloatStateOf(0f) }
+    // Continuous visual coordinates (in grid cells) while dragging — zero bounce, zero jitter.
+    var dragVisualCol by remember { mutableFloatStateOf(0f) }
+    var dragVisualRow by remember { mutableFloatStateOf(0f) }
 
     Column(
         modifier = modifier,
@@ -242,8 +242,8 @@ private fun DropPuzzleBoardView(
                             val grabCol = downColF - hit.col
                             val grabRow = downRowF - hit.row
                             draggingTrayId = trayId
-                            dragVisualOffsetCol = 0f
-                            dragVisualOffsetRow = 0f
+                            dragVisualCol = hit.col.toFloat()
+                            dragVisualRow = hit.row.toFloat()
                             onSelectTray(trayId)
                             down.consume()
 
@@ -269,36 +269,43 @@ private fun DropPuzzleBoardView(
                                 val desiredColF = (change.position.x - curLayout.gridLeft) / curLayout.cellSize - grabCol
                                 val desiredRowF = (change.position.y - curLayout.gridTop) / curLayout.cellSize - grabRow
 
-                                // Snap logical cell whenever finger crosses midpoint of an open neighbor.
-                                val targetCol = kotlin.math.round(desiredColF).toInt()
-                                val targetRow = kotlin.math.round(desiredRowF).toInt()
-                                if (targetCol != curTray.col || targetRow != curTray.row) {
-                                    onDragTrayToward(trayId, targetCol, targetRow)
+                                // Step logical cell with 0.58 hysteresis so cell boundaries never jitter.
+                                val nextTargetCol = when {
+                                    desiredColF >= curTray.col + 0.58f -> curTray.col + 1
+                                    desiredColF <= curTray.col - 0.58f -> curTray.col - 1
+                                    else -> curTray.col
+                                }
+                                val nextTargetRow = when {
+                                    desiredRowF >= curTray.row + 0.58f -> curTray.row + 1
+                                    desiredRowF <= curTray.row - 0.58f -> curTray.row - 1
+                                    else -> curTray.row
+                                }
+                                if (nextTargetCol != curTray.col || nextTargetRow != curTray.row) {
+                                    onDragTrayToward(trayId, nextTargetCol, nextTargetRow)
                                 }
 
-                                // Smooth continuous visual glide clamped within legal free neighbors.
-                                val afterTray = latestState.trays.firstOrNull { it.id == trayId && !it.isFull } ?: break
-                                val rawOffC = if (afterTray.axisLock == TrayAxisLock.VERTICAL) 0f else (desiredColF - afterTray.col)
-                                val rawOffR = if (afterTray.axisLock == TrayAxisLock.HORIZONTAL) 0f else (desiredRowF - afterTray.row)
+                                // Clamp continuous visual position cleanly to the legal free corridor (dead-stop at walls, zero bounce).
+                                val afterState = latestState
+                                val afterTray = afterState.trays.firstOrNull { it.id == trayId && !it.isFull } ?: break
+                                val canLeft = afterTray.axisLock != TrayAxisLock.VERTICAL &&
+                                    isCellFree(afterState, trayId, afterTray.col - 1, afterTray.row, afterTray.widthCells, afterTray.heightCells)
+                                val canRight = afterTray.axisLock != TrayAxisLock.VERTICAL &&
+                                    isCellFree(afterState, trayId, afterTray.col + 1, afterTray.row, afterTray.widthCells, afterTray.heightCells)
+                                val canUp = afterTray.axisLock != TrayAxisLock.HORIZONTAL &&
+                                    isCellFree(afterState, trayId, afterTray.col, afterTray.row - 1, afterTray.widthCells, afterTray.heightCells)
+                                val canDown = afterTray.axisLock != TrayAxisLock.HORIZONTAL &&
+                                    isCellFree(afterState, trayId, afterTray.col, afterTray.row + 1, afterTray.widthCells, afterTray.heightCells)
 
-                                val canLeft = isCellFree(latestState, trayId, afterTray.col - 1, afterTray.row, afterTray.widthCells, afterTray.heightCells)
-                                val canRight = isCellFree(latestState, trayId, afterTray.col + 1, afterTray.row, afterTray.widthCells, afterTray.heightCells)
-                                val canUp = isCellFree(latestState, trayId, afterTray.col, afterTray.row - 1, afterTray.widthCells, afterTray.heightCells)
-                                val canDown = isCellFree(latestState, trayId, afterTray.col, afterTray.row + 1, afterTray.widthCells, afterTray.heightCells)
+                                val minCol = if (canLeft) afterTray.col - 0.58f else afterTray.col.toFloat()
+                                val maxCol = if (canRight) afterTray.col + 0.58f else afterTray.col.toFloat()
+                                val minRow = if (canUp) afterTray.row - 0.58f else afterTray.row.toFloat()
+                                val maxRow = if (canDown) afterTray.row + 0.58f else afterTray.row.toFloat()
 
-                                dragVisualOffsetCol = rawOffC.coerceIn(
-                                    if (canLeft) -0.45f else 0f,
-                                    if (canRight) 0.45f else 0f,
-                                )
-                                dragVisualOffsetRow = rawOffR.coerceIn(
-                                    if (canUp) -0.45f else 0f,
-                                    if (canDown) 0.45f else 0f,
-                                )
+                                dragVisualCol = desiredColF.coerceIn(minCol, maxCol)
+                                dragVisualRow = desiredRowF.coerceIn(minRow, maxRow)
                             }
 
                             draggingTrayId = null
-                            dragVisualOffsetCol = 0f
-                            dragVisualOffsetRow = 0f
                             onSelectTray(null)
                         }
                     },
@@ -375,8 +382,8 @@ private fun DropPuzzleBoardView(
                 for (tray in orderedTrays) {
                     if (tray.isFull) continue
                     val isDragging = tray.id == draggingTrayId
-                    val drawCol = tray.col + if (isDragging) dragVisualOffsetCol else 0f
-                    val drawRow = tray.row + if (isDragging) dragVisualOffsetRow else 0f
+                    val drawCol = if (isDragging) dragVisualCol else tray.col.toFloat()
+                    val drawRow = if (isDragging) dragVisualRow else tray.row.toFloat()
 
                     val left = layout.gridLeft + drawCol * layout.cellSize + 3f
                     val top = layout.gridTop + drawRow * layout.cellSize + 3f
