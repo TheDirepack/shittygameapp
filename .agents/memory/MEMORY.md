@@ -2,6 +2,7 @@
 
 Generated from the records in this folder; one file per record.
 
+- [2026-12-18-shittygameapp-the-agents-skills-symlinks-into-ag](2026-12-18-shittygameapp-the-agents-skills-symlinks-into-ag.md) — shittygameapp: the .agents/skills/* symlinks into ~/.agents/library (including shell-strategy, category infra-devops, which this project loads) sometimes dis... (gotcha, inferred)
 - [2026-12-17-shittygameapp-any-code-path-that-probes-merge-dr](2026-12-17-shittygameapp-any-code-path-that-probes-merge-dr.md) — shittygameapp: any code path that probes merge_drop legality with MergeDropSlidePolicy/MergeDropPairingPolicy must pass the live nextItemId as firstNewItemId... (fact, inferred)
 - [2026-12-17-shittygameapp-endless-mode-difficulty-merge-drop](2026-12-17-shittygameapp-endless-mode-difficulty-merge-drop.md) — shittygameapp: endless-mode difficulty (merge_drop, shape_board) is ranked by simulated SLACK via WitnessDifficultyEvaluator.slackMetric — a level where the ... (decision, inferred)
 - [2026-12-11-2026-12-11-constructioncalc-api-36-emulator-user](2026-12-11-2026-12-11-constructioncalc-api-36-emulator-user.md) — 2026-12-11: ConstructionCalc_API_36 emulator userdata was corrupt (EIO on runtime-permissions.xml, fs-verity FILE CORRUPTED) which blocked boot and made the ... (gotcha, inferred)
