@@ -43,6 +43,15 @@
     <string name="mode_region_logic_desc">Fill the 4x4 grid so every row, column and 2x2 box holds 1 to 4.</string>
     <string name="mode_pixel_blaster_title">Pixel Blaster</string>
     <string name="mode_pixel_blaster_desc">Dispatch colored blasters onto the belt to blast matching pixels.</string>
+    <string name="mode_cargo_sort_title">Cargo Sort</string>
+    <string name="mode_cargo_sort_desc">Release colored boxes onto the loop to fill every receiver demand.</string>
+
+    <string name="cargo_sort_loop">Loop</string>
+    <string name="cargo_sort_demand">Demand left: %1$d</string>
+    <string name="cargo_sort_queued">Queued: %1$d</string>
+    <string name="cargo_sort_release">Release</string>
+    <string name="cargo_sort_hint">Tap a source to release its next batch, then run the loop.</string>
+    <string name="cargo_sort_delivered">Delivered!</string>
 
     <string name="pixel_blaster_pixels">Pixels: %1$d</string>
     <string name="pixel_blaster_queue">Queue: %1$d</string>

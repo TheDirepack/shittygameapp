@@ -9,6 +9,7 @@ import com.thedirepack.shittygameapp.levelgen.RankedLevelGenerator
 import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeLevelConfig
 import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeMode
 import com.thedirepack.shittygameapp.modes.blockexit.BlockExitMode
+import com.thedirepack.shittygameapp.modes.cargosort.CargoSortMode
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsMode
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropMode
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropSolver
@@ -248,6 +249,24 @@ class DifficultyRankingVerificationTest {
         val early = (0..2).map { ranked.generateRanked(8203L, it).metrics.score }.average()
         val late = (7..9).map { ranked.generateRanked(8203L, it).metrics.score }.average()
         assertTrue("Expected late pixel_blaster difficulty ($late) > early ($early)", late > early)
+    }
+
+    @Test
+    fun cargoSortRankedLevelsReplayWinsAndAreDeterministic() {
+        val ranked = ModeDifficultyEvaluators.rankedCargoSortGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        verifyRankedMode(
+            mode = CargoSortMode(),
+            ranked = ranked,
+            seed = 9304L,
+        )
+    }
+
+    @Test
+    fun cargoSortDifficultyRisesWithTheLevelIndex() {
+        val ranked = ModeDifficultyEvaluators.rankedCargoSortGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        val early = (0..2).map { ranked.generateRanked(9304L, it).metrics.score }.average()
+        val late = (7..9).map { ranked.generateRanked(9304L, it).metrics.score }.average()
+        assertTrue("Expected late cargo_sort difficulty ($late) > early ($early)", late > early)
     }
 
     private fun <S : ModeState, A, C> verifyRankedMode(

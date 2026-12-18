@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.thedirepack.shittygameapp.ui.AntArtScreen
 import com.thedirepack.shittygameapp.ui.ArrowEscapeScreen
 import com.thedirepack.shittygameapp.ui.BlockExitScreen
+import com.thedirepack.shittygameapp.ui.CargoSortScreen
 import com.thedirepack.shittygameapp.ui.CollectRunScreen
 import com.thedirepack.shittygameapp.ui.ConnectPairsScreen
 import com.thedirepack.shittygameapp.ui.CrowdLaneScreen
@@ -489,6 +490,30 @@ object AppGameRegistry {
                         cornerRadius = CornerRadius(4f, 4f),
                     )
                 }
+            },
+        ),
+        SimpleGamePlugin(
+            mode = PlayableMode.CARGO_SORT,
+            category = GameCategory.STRATEGY,
+            accentColor = Color(0xFF7E57C2),
+            vmClass = CargoSortViewModel::class.java,
+            onBackgroundChanged = { vm, inBg -> vm.setInBackground(inBg) },
+            render = { vm, onBack -> CargoSortScreen(viewModel = vm, onBack = onBack) },
+            previewDrawer = {
+                val w = size.width
+                val h = size.height
+                drawRect(Color(0xFF1B2434))
+                val r = minOf(w, h) * 0.30f
+                val c = Offset(w / 2f, h / 2f)
+                drawCircle(Color(0xFF334157), r, c, style = Stroke(width = 14f))
+                // Source entrance and boxes riding the loop.
+                drawCircle(Color(0xFF66BB6A), 7f, Offset(c.x, c.y - r))
+                drawCircle(Color(0xFFEF5350), 8f, Offset(c.x + r * 0.87f, c.y + r * 0.5f))
+                drawCircle(Color(0xFFFDD835), 8f, Offset(c.x - r * 0.87f, c.y + r * 0.5f))
+                drawCircle(Color(0xFF26C6DA), 8f, Offset(c.x, c.y + r))
+                // Two receiver pads on the ring.
+                drawRoundRect(Color(0xFF42A5F5), Offset(c.x + r - 9f, c.y - 9f), Size(18f, 18f), CornerRadius(5f, 5f))
+                drawRoundRect(Color(0xFFAB47BC), Offset(c.x - r - 9f, c.y - 9f), Size(18f, 18f), CornerRadius(5f, 5f))
             },
         ),
     )

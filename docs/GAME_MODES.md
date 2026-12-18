@@ -81,7 +81,7 @@ Ordered colored blasters with finite ammo enter a moving belt. Each logical step
 
 Entry points: `CargoSortMode`, `CargoSortGenerator`.
 
-Cargo moves through a loop while receiving boxes remain fixed. Source queues release bounded batches; receivers accept only matching cargo up to remaining demand. Begin with loop-only behavior, no dock. Preserve per-color conservation and capacity at every tick, and generate a feasible release schedule and witness. A full but moving loop is not a failure.
+Cargo moves through a loop while receiving boxes remain fixed. Source queues release bounded batches; receivers accept only matching cargo up to remaining demand. Begin with loop-only behavior, no dock. Preserve per-color conservation and capacity at every tick, and generate a feasible release schedule and witness. A full but moving loop is not a failure. Levels vary loop size, batch size, color count and source count within seeded bounds; difficulty ranking uses remaining receiver demand, color count and loop size, with the ranked generator selecting the candidate closest to the curve target.
 
 ### `modes.sandpits` — `sand_pits`
 

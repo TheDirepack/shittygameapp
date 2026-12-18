@@ -15,6 +15,9 @@ import com.thedirepack.shittygameapp.modes.blockexit.BlockExitState
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsAction
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsGenerator
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsState
+import com.thedirepack.shittygameapp.modes.cargosort.CargoSortAction
+import com.thedirepack.shittygameapp.modes.cargosort.CargoSortGenerator
+import com.thedirepack.shittygameapp.modes.cargosort.CargoSortState
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureAction
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureGenerator
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureOwner
@@ -215,6 +218,28 @@ val regionLogicEvaluator: LevelDifficultyEvaluator<RegionLogicState, RegionLogic
     )
 
 /**
+ * cargo_sort difficulty: total remaining receiver demand relative to the number of
+ * release decisions, plus color count and loop length. The witness is verified by the
+ * generator, so the demand/release ratio is the signal.
+ */
+val cargoSortEvaluator: LevelDifficultyEvaluator<CargoSortState, CargoSortAction> =
+    WitnessDifficultyEvaluator(
+        actionScale = 16.0,
+        actionWeight = 0.40,
+        workWeight = 0.0,
+        complexityWeight = 0.60,
+        stateComplexity = { st ->
+            val demand = st.receivers.sumOf { it.demand - it.delivered }
+            val colors = st.receivers.map { it.color }.distinct().size
+            val colorFactor = ((colors - 1) / 3.0).coerceIn(0.0, 1.0)
+            val demandFactor = (demand - 8.0) / 24.0
+            val loopFactor = (st.loopSize - 8.0) / 4.0
+            (demandFactor.coerceIn(0.0, 1.0) * 0.55 + colorFactor * 0.25 + loopFactor.coerceIn(0.0, 1.0) * 0.20)
+                .coerceIn(0.0, 1.0)
+        },
+    )
+
+/**
  * pixel_blaster difficulty: how much pixel mass the belt must clear relative to the
  * number of dispatch decisions, plus the color count. The witness is verified by the
  * generator, so the mass/dispatch ratio is the signal.
@@ -374,6 +399,12 @@ val ropeReleaseEvaluator: LevelDifficultyEvaluator<RopeReleaseState, RopeRelease
         poolSize: Int = 8,
     ): RankedLevelGenerator<PixelBlasterState, PixelBlasterAction> =
         RankedLevelGenerator(PixelBlasterGenerator(), pixelBlasterEvaluator, curve, poolSize)
+
+    fun rankedCargoSortGenerator(
+        curve: DifficultyCurve = SawtoothDifficultyCurve(),
+        poolSize: Int = 8,
+    ): RankedLevelGenerator<CargoSortState, CargoSortAction> =
+        RankedLevelGenerator(CargoSortGenerator(), cargoSortEvaluator, curve, poolSize)
 
     fun rankedParkingLoopGenerator(
         curve: DifficultyCurve = SawtoothDifficultyCurve(),
