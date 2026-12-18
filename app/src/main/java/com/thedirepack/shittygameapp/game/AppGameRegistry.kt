@@ -23,6 +23,7 @@ import com.thedirepack.shittygameapp.ui.ConnectPairsScreen
 import com.thedirepack.shittygameapp.ui.CrowdLaneScreen
 import com.thedirepack.shittygameapp.ui.MergeDropScreen
 import com.thedirepack.shittygameapp.ui.ParkingLoopScreen
+import com.thedirepack.shittygameapp.ui.PixelBlasterScreen
 import com.thedirepack.shittygameapp.ui.RegionLogicScreen
 import com.thedirepack.shittygameapp.ui.RopeReleaseScreen
 import com.thedirepack.shittygameapp.ui.SandBlocksScreen
@@ -450,6 +451,43 @@ object AppGameRegistry {
                             )
                         }
                     }
+                }
+            },
+        ),
+        SimpleGamePlugin(
+            mode = PlayableMode.PIXEL_BLASTER,
+            category = GameCategory.ACTION,
+            accentColor = Color(0xFFAB47BC),
+            vmClass = PixelBlasterViewModel::class.java,
+            onBackgroundChanged = { vm, inBg -> vm.setInBackground(inBg) },
+            render = { vm, onBack -> PixelBlasterScreen(viewModel = vm, onBack = onBack) },
+            previewDrawer = {
+                val w = size.width
+                val h = size.height
+                drawRect(Color(0xFF181E2C))
+                // Pixel-art target cluster.
+                val cell = w * 0.13f
+                val startX = (w - cell * 4) / 2f
+                val startY = h * 0.10f
+                val pixels = listOf(0 to 0, 1 to 0, 2 to 0, 1 to 1, 3 to 1, 0 to 2, 2 to 2, 3 to 2)
+                val palette = listOf(Color(0xFFE53935), Color(0xFF1E88E5), Color(0xFF2E7D32), Color(0xFFFDD835))
+                for ((c, r) in pixels) {
+                    drawRoundRect(
+                        color = palette[(r * 2 + c) % palette.size],
+                        topLeft = Offset(startX + c * cell + 1.5f, startY + r * cell + 1.5f),
+                        size = Size(cell - 3f, cell - 3f),
+                        cornerRadius = CornerRadius(2f, 2f),
+                    )
+                }
+                // Belt strip with loaded blasters.
+                drawRoundRect(Color(0xFF2A3448), Offset(w * 0.08f, h * 0.68f), Size(w * 0.84f, h * 0.18f), CornerRadius(9f, 9f))
+                for (i in 0 until 4) {
+                    drawRoundRect(
+                        color = palette[i],
+                        topLeft = Offset(w * (0.13f + i * 0.19f), h * 0.71f),
+                        size = Size(w * 0.11f, h * 0.12f),
+                        cornerRadius = CornerRadius(4f, 4f),
+                    )
                 }
             },
         ),

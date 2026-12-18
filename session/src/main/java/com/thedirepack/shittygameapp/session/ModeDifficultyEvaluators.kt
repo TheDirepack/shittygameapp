@@ -22,6 +22,9 @@ import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureState
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopAction
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopGenerator
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopState
+import com.thedirepack.shittygameapp.modes.pixelblaster.PixelBlasterAction
+import com.thedirepack.shittygameapp.modes.pixelblaster.PixelBlasterGenerator
+import com.thedirepack.shittygameapp.modes.pixelblaster.PixelBlasterState
 import com.thedirepack.shittygameapp.modes.regionlogic.REGION_LOGIC_CELLS
 import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicAction
 import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicGenerator
@@ -211,6 +214,28 @@ val regionLogicEvaluator: LevelDifficultyEvaluator<RegionLogicState, RegionLogic
         },
     )
 
+/**
+ * pixel_blaster difficulty: how much pixel mass the belt must clear relative to the
+ * number of dispatch decisions, plus the color count. The witness is verified by the
+ * generator, so the mass/dispatch ratio is the signal.
+ */
+val pixelBlasterEvaluator: LevelDifficultyEvaluator<PixelBlasterState, PixelBlasterAction> =
+    WitnessDifficultyEvaluator(
+        actionScale = 24.0,
+        actionWeight = 0.45,
+        workWeight = 0.0,
+        complexityWeight = 0.55,
+        stateComplexity = { st ->
+            val pixels = st.target.pixels.count { it != null }
+            val colors = st.target.pixels.filterNotNull().map { it.value }.distinct().size
+            val colorFactor = ((colors - 3) / 2.0).coerceIn(0.0, 1.0)
+            val massFactor = (pixels - 24.0) / 40.0
+            val beltFactor = (st.belt.count { it != null } / (st.belt.size / 2.0)).coerceIn(0.0, 1.0)
+            (massFactor.coerceIn(0.0, 1.0) * 0.45 + colorFactor * 0.30 + beltFactor * 0.25)
+                .coerceIn(0.0, 1.0)
+        },
+    )
+
 val ropeReleaseEvaluator: LevelDifficultyEvaluator<RopeReleaseState, RopeReleaseAction> =
         WitnessDifficultyEvaluator(
             actionScale = 3.0,
@@ -343,6 +368,12 @@ val ropeReleaseEvaluator: LevelDifficultyEvaluator<RopeReleaseState, RopeRelease
         poolSize: Int = 10,
     ): RankedLevelGenerator<RegionLogicState, RegionLogicAction> =
         RankedLevelGenerator(RegionLogicGenerator(), regionLogicEvaluator, curve, poolSize)
+
+    fun rankedPixelBlasterGenerator(
+        curve: DifficultyCurve = SawtoothDifficultyCurve(),
+        poolSize: Int = 8,
+    ): RankedLevelGenerator<PixelBlasterState, PixelBlasterAction> =
+        RankedLevelGenerator(PixelBlasterGenerator(), pixelBlasterEvaluator, curve, poolSize)
 
     fun rankedParkingLoopGenerator(
         curve: DifficultyCurve = SawtoothDifficultyCurve(),

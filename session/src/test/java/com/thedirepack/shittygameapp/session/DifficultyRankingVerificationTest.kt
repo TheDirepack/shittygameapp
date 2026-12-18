@@ -14,6 +14,9 @@ import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropMode
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropSolver
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureMode
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopMode
+import com.thedirepack.shittygameapp.modes.pixelblaster.PixelBlasterMode
+import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicMode
+import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicSolver
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseGenerator
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseMode
 import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardMode
@@ -194,6 +197,57 @@ class DifficultyRankingVerificationTest {
         )
         val tags = hazardLevel.metrics.tags
         assertTrue("expected 'floaters' or 'spikes' tag, got $tags", "floaters" in tags || "spikes" in tags)
+    }
+
+    @Test
+    fun regionLogicRankedLevelsAreUniquelySolvableAndDeterministic() {
+        val ranked = ModeDifficultyEvaluators.rankedRegionLogicGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        val emptyCounts = mutableListOf<Int>()
+        for (levelIndex in 0..7) {
+            val first = ranked.generateRanked(7202L, levelIndex)
+            val second = ranked.generateRanked(7202L, levelIndex)
+            assertEquals("Determinism failed for region_logic lv=$levelIndex", first, second)
+            assertTrue(first.metrics.score in 0.0..1.0)
+            val puzzle = first.level.initialState.cells
+            assertTrue(
+                "region_logic lv=$levelIndex must stay uniquely solvable",
+                RegionLogicSolver.countSolutions(puzzle, limit = 2) == 1,
+            )
+            val controller = RegionLogicMode().create(first.level)
+            for (step in first.level.witness) {
+                when (step) {
+                    is GameWitnessStep.Action -> {
+                        val res = controller.dispatch(step.action)
+                        assertTrue("Witness rejected for region_logic lv=$levelIndex: ${res.rejectionCode}", res.accepted)
+                    }
+                    GameWitnessStep.Work -> controller.step()
+                }
+            }
+            assertEquals("Witness did not win for region_logic lv=$levelIndex", Outcome.WON, controller.state.outcome)
+            emptyCounts += puzzle.count { it == 0 }
+        }
+        assertTrue(
+            "empty-cell count must not fall as levels rise: $emptyCounts",
+            emptyCounts.zipWithNext().all { (a, b) -> b >= a },
+        )
+    }
+
+    @Test
+    fun pixelBlasterRankedLevelsReplayWinsAndAreDeterministic() {
+        val ranked = ModeDifficultyEvaluators.rankedPixelBlasterGenerator(MonotonicDifficultyCurve(), poolSize = 5)
+        verifyRankedMode(
+            mode = PixelBlasterMode(),
+            ranked = ranked,
+            seed = 8203L,
+        )
+    }
+
+    @Test
+    fun pixelBlasterDifficultyRisesWithTheLevelIndex() {
+        val ranked = ModeDifficultyEvaluators.rankedPixelBlasterGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        val early = (0..2).map { ranked.generateRanked(8203L, it).metrics.score }.average()
+        val late = (7..9).map { ranked.generateRanked(8203L, it).metrics.score }.average()
+        assertTrue("Expected late pixel_blaster difficulty ($late) > early ($early)", late > early)
     }
 
     private fun <S : ModeState, A, C> verifyRankedMode(

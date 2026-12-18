@@ -75,7 +75,7 @@ Finite colored source cars, access predicate, ordered circular slots, and colore
 
 Entry points: `PixelBlasterMode`, `PixelBlasterGenerator`.
 
-Ordered colored blasters with finite ammo enter a moving belt. Each logical step moves slots and fires at the first exposed matching target in the configured lane; consume ammo only on an actual hit and remove exhausted blasters. Start with a continuous loop and no reserve. Recompute target exposure after every hit, prevent double hits, and generate ammo/target mass plus a legal dispatch witness.
+Ordered colored blasters with finite ammo enter a moving belt. Each logical step moves slots and fires at the first exposed matching target in the configured lane; consume ammo only on an actual hit and remove exhausted blasters. Start with a continuous loop and no reserve. Recompute target exposure after every hit, prevent double hits, and generate ammo/target mass plus a legal dispatch witness. Dispatching loads the first queued blaster into the lowest free belt slot; the level is won when the target, the queue and the belt are all empty, and lost when no legal dispatch exists and no belt blaster can fire. Levels scale pixel mass with the level index and are ranked by the pixel-mass-to-dispatch ratio, color count and belt occupancy.
 
 ### `modes.cargosort` — `cargo_sort`
 

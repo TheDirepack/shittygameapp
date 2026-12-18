@@ -25,6 +25,7 @@ enum class PlayableMode(
     CROWD_LANES("crowd_lanes", R.string.mode_crowd_lanes_title, R.string.mode_crowd_lanes_desc),
     MERGE_DROP("merge_drop", R.string.mode_merge_drop_title, R.string.mode_merge_drop_desc),
     REGION_LOGIC("region_logic", R.string.mode_region_logic_title, R.string.mode_region_logic_desc),
+    PIXEL_BLASTER("pixel_blaster", R.string.mode_pixel_blaster_title, R.string.mode_pixel_blaster_desc),
     ;
 
     companion object {
