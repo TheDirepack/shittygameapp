@@ -55,7 +55,7 @@ Draw ordered orthogonal paths between matching endpoints without sharing cells o
 
 Entry points: `RegionLogicMode`, `RegionLogicGenerator`.
 
-Implement a small deterministic constraint puzzle, defaulting to 4x4 Sudoku with rows, columns, and 2x2 regions. Clues are immutable; assigning a legal value is atomic; conflicts are reported without corrupting state. Generate a solved board, remove clues under a bounded uniqueness check, and verify the solution using the same constraints. Test contradictions, multiple solutions where clues are insufficient, invalid assignments, and 100 generated unique puzzles.
+Implement a small deterministic constraint puzzle, defaulting to 4x4 Sudoku with rows, columns, and 2x2 regions. Clues are immutable; assigning a legal value is atomic; conflicts are reported without corrupting state. Generate a solved board, remove clues under a bounded uniqueness check, and verify the solution using the same constraints. The removal budget grows with the level index (`RegionLogicGenerator.MIN_REMOVALS` upward), and both the solved grid and the removal order derive from the seed alone, so the empty-cell count rises monotonically with the level index while every level stays uniquely solvable. Test contradictions, multiple solutions where clues are insufficient, invalid assignments, 100 generated unique puzzles, and monotone clue scaling.
 
 ### `modes.mergedrop` — `merge_drop`
 

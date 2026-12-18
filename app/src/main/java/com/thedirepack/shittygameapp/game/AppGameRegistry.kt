@@ -23,6 +23,7 @@ import com.thedirepack.shittygameapp.ui.ConnectPairsScreen
 import com.thedirepack.shittygameapp.ui.CrowdLaneScreen
 import com.thedirepack.shittygameapp.ui.MergeDropScreen
 import com.thedirepack.shittygameapp.ui.ParkingLoopScreen
+import com.thedirepack.shittygameapp.ui.RegionLogicScreen
 import com.thedirepack.shittygameapp.ui.RopeReleaseScreen
 import com.thedirepack.shittygameapp.ui.SandBlocksScreen
 import com.thedirepack.shittygameapp.ui.SandtrixScreen
@@ -412,6 +413,42 @@ object AppGameRegistry {
                             size = Size(cell - 6f, cell - 6f),
                             cornerRadius = CornerRadius(6f, 6f),
                         )
+                    }
+                }
+            },
+        ),
+        SimpleGamePlugin(
+            mode = PlayableMode.REGION_LOGIC,
+            category = GameCategory.PUZZLE,
+            accentColor = Color(0xFF4DD0E1),
+            vmClass = RegionLogicViewModel::class.java,
+            render = { vm, onBack -> RegionLogicScreen(viewModel = vm, onBack = onBack) },
+            previewDrawer = {
+                val w = size.width
+                val h = size.height
+                drawRect(Color(0xFF1A2230))
+                val cell = minOf(w, h) * 0.17f
+                val startX = (w - cell * 4) / 2
+                val startY = (h - cell * 4) / 2
+                // A partially filled 4x4 board with one highlighted 2x2 box.
+                val box = setOf(0 to 0, 0 to 1, 1 to 0, 1 to 1)
+                for (r in 0 until 4) {
+                    for (c in 0 until 4) {
+                        val inBox = (r to c) in box
+                        drawRoundRect(
+                            color = if (inBox) Color(0xFF2C3440) else Color(0xFF223040),
+                            topLeft = Offset(startX + c * cell + 2f, startY + r * cell + 2f),
+                            size = Size(cell - 4f, cell - 4f),
+                            cornerRadius = CornerRadius(4f, 4f),
+                        )
+                        if ((r + c) % 3 == 0) {
+                            drawRoundRect(
+                                color = Color(0xFF90CAF9),
+                                topLeft = Offset(startX + c * cell + cell * 0.28f, startY + r * cell + cell * 0.28f),
+                                size = Size(cell * 0.44f, cell * 0.44f),
+                                cornerRadius = CornerRadius(3f, 3f),
+                            )
+                        }
                     }
                 }
             },

@@ -22,6 +22,10 @@ import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureState
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopAction
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopGenerator
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopState
+import com.thedirepack.shittygameapp.modes.regionlogic.REGION_LOGIC_CELLS
+import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicAction
+import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicGenerator
+import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicState
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropAction
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropGenerator
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropMode
@@ -191,6 +195,22 @@ const val MERGE_SIMULATION_SCALE = 60.0
 /** Greedy shape_board placement depth that counts as zero slack. */
 const val SHAPE_SIMULATION_SCALE = 40.0
 
+/**
+ * region_logic difficulty: the share of cells the player must fill. Every level is
+ * uniquely solvable and its witness replays, so the empty ratio is the whole signal.
+ */
+val regionLogicEvaluator: LevelDifficultyEvaluator<RegionLogicState, RegionLogicAction> =
+    WitnessDifficultyEvaluator(
+        actionScale = 16.0,
+        actionWeight = 0.40,
+        workWeight = 0.0,
+        complexityWeight = 0.60,
+        stateComplexity = { st ->
+            val empty = st.cells.count { it == 0 }.toDouble()
+            (empty / REGION_LOGIC_CELLS).coerceIn(0.0, 1.0)
+        },
+    )
+
 val ropeReleaseEvaluator: LevelDifficultyEvaluator<RopeReleaseState, RopeReleaseAction> =
         WitnessDifficultyEvaluator(
             actionScale = 3.0,
@@ -317,6 +337,12 @@ val ropeReleaseEvaluator: LevelDifficultyEvaluator<RopeReleaseState, RopeRelease
         poolSize: Int = 10,
     ): RankedLevelGenerator<ShapeBoardState, ShapeBoardAction> =
         RankedLevelGenerator(ShapeBoardGenerator(), shapeBoardEvaluator, curve, poolSize)
+
+    fun rankedRegionLogicGenerator(
+        curve: DifficultyCurve = SawtoothDifficultyCurve(),
+        poolSize: Int = 10,
+    ): RankedLevelGenerator<RegionLogicState, RegionLogicAction> =
+        RankedLevelGenerator(RegionLogicGenerator(), regionLogicEvaluator, curve, poolSize)
 
     fun rankedParkingLoopGenerator(
         curve: DifficultyCurve = SawtoothDifficultyCurve(),

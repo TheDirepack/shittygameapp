@@ -2,11 +2,11 @@
 
 ## Result
 
-- **1252 tests completed, 0 failures, 0 errors, 0 skipped.**
+- **1257 tests completed, 0 failures, 0 errors, 0 skipped.**
 - `:app:lintDebug` completed successfully.
 - `:app:assembleDebug` completed successfully and produced `app/build/outputs/apk/debug/app-debug.apk`.
 
-The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 68, level-generation 55, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 322, rules-flow 146, rules-action 285, session 53, verification 64, app 8.
+The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 68, level-generation 55, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 327, rules-flow 146, rules-action 285, session 53, verification 64, app 8.
 
 ## Command
 
@@ -42,11 +42,17 @@ The standard registry contains 19 working modes: `ant_art`, `stack_sort`, `arrow
 - Live emulator checks on `emulator-5554` (APK built from this checkout): **Merge Drop** — obstacle cells render as immovable steel blocks, a slide merges and scores normally while the obstacle never receives a tile; **Arrow Escape** — level 5 (`Medium`, 6×6) shows a frozen arrow with the `❄ 1` badge, one tap cracks the ice (badge clears, arrow remains and still blocks other sweeps), and the arrow is removed only after its swept path is clear.
 - Not yet observed live: rope bubbles/spikes (level 17+ requires 13 consecutive rope wins; hazard placement, witness solvability and tier scheduling are covered by `RopeHazardTest` across 40 levels × 3 seeds plus the generator's own witness replay) and the tray-triples lock badge rendering (covered by `TrayTriplesLockedTileTest`).
 
+## Region Logic slice (2026-12-17)
+
+- `region_logic` is wired through `AppGameRegistry` as the 16th playable game (`Puzzle` category) with `RegionLogicViewModel` + `RegionLogicScreen`, `ModeDifficultyEvaluators.regionLogicEvaluator` / `rankedRegionLogicGenerator`, and a level-scaled removal budget in `RegionLogicGenerator` (`MIN_REMOVALS` upward, with the solved grid and removal order derived from the seed alone so the empty-cell count rises monotonically while every level stays uniquely solvable).
+- Live emulator checks on `emulator-5554`: **Region Logic** — Lv 1 renders with 11 clues / 5 empty cells, the full puzzle solves through cell-tap + digit-tap to `16/16` with the "Cleared!" banner and a working Next level; Lv 2 opens with 6 empty cells (level scaling); assigning a digit that duplicates a row value turns both cells red (accepted-and-flagged, never corrupting state, matching `RegionLogicConstraints.conflicts`); Erase clears the assignment and the conflict highlight; a tap on a clue cell followed by a digit is refused with no mutation.
+
 ## Emulator
 
 `app/build/outputs/apk/debug/app-debug.apk` was installed and exercised live on the local Android emulator (`ConstructionCalc_API_36`, `emulator-5554`, Android 16.0, x86_64, 1080x2340) through `device_open`, `agent-device`, and `device_screenshot`:
 
-- **Mode Selector & Extensible Plugin Backend (`AppGameRegistry` + `HubProgressStore`)**: 2-column visual grid driven by `AppGamePlugin` / `AppGameRegistry` (`MainActivity` delegates lifecycle pause/resume and rendering directly to the active plugin) with unified `HubProgressStore` persistence (`Lv N` / `Best N` hub badges across all games). Features a `15 games` header pill, scrollable category `FilterChip` bar (`All`, `Puzzle`, `Physics`, `Strategy`, `Action`), per-card category tags, and custom Compose `Canvas` artwork previews for all 15 playable games (`Ant Art`, `Stack Sort`, `Sand Blocks`, `Sandtrix`, `Tower War`, `Flow Connect`, `Block Exit`, `Arrow Escape`, `Shape Board`, `Tray Triples`, `Parking Loop`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Merge Drop`).
+- **Mode Selector & Extensible Plugin Backend (`AppGameRegistry` + `HubProgressStore`)**: 2-column visual grid driven by `AppGamePlugin` / `AppGameRegistry` (`MainActivity` delegates lifecycle pause/resume and rendering directly to the active plugin) with unified `HubProgressStore` persistence (`Lv N` / `Best N` hub badges across all games). Features a `16 games` header pill, scrollable category `FilterChip` bar (`All`, `Puzzle`, `Physics`, `Strategy`, `Action`), per-card category tags, and custom Compose `Canvas` artwork previews for all 16 playable games (`Ant Art`, `Stack Sort`, `Sand Blocks`, `Sandtrix`, `Tower War`, `Flow Connect`, `Block Exit`, `Arrow Escape`, `Shape Board`, `Tray Triples`, `Parking Loop`, `Rope Release`, `Collect Run`, `Crowd Lanes`, `Merge Drop`, `Region Logic`).
+- **Region Logic (`region_logic`)**: 4x4 Sudoku-style constraint puzzle backed by `RegionLogicMode` + `ModeDifficultyEvaluators.rankedRegionLogicGenerator()` with immutable clues, rules-derived conflict highlighting, a digit pad with erase, and level-scaled clue removal (the removal budget grows with the level index, so the empty-cell count rises monotonically while every level stays uniquely solvable).
 - **Flow Connect (`connect_pairs`)**: dark neon pipe-linking board backed by `ConnectPairsMode` + `ConnectPairsGenerator` with continuous finger-drag path drawing, automatic backtracking (`Retrace`), endpoint/body erase, wall tiles, and `Pairs` + `Board %` HUD. Verified live on `emulator-5554` (`5×5`, 3 pairs).
 - **Block Exit (`block_exit`)**: colored-gate sliding block puzzle backed by `BlockExitMode` + `BlockExitGenerator` with riveted blocker bars, glowing perimeter exit gates, continuous cardinal finger-drag sliding, and `Undo`. Verified live on `emulator-5554` (`6×6 • 4 gates`, 3 required blocks).
 - **Arrow Escape (`arrow_escape`)**: tap-to-clear directional arrow maze backed by `ArrowEscapeMode` + `ArrowEscapeGenerator` with direction-coded tiles, blocked-tap red flash feedback, and `Arrows left` + `Cleared` HUD. Verified live on `emulator-5554` (`5×5`, 4 arrows).

@@ -39,6 +39,14 @@
     <string name="mode_parking_loop_desc">Dispatch queued cars onto a rotating ring to supply color-matched ports.</string>
     <string name="mode_merge_drop_title">Merge Drop</string>
     <string name="mode_merge_drop_desc">Swipe tiles on a 4x4 grid to merge matching values.</string>
+    <string name="mode_region_logic_title">Region Logic</string>
+    <string name="mode_region_logic_desc">Fill the 4x4 grid so every row, column and 2x2 box holds 1 to 4.</string>
+
+    <string name="region_logic_clues">Clues: %1$d</string>
+    <string name="region_logic_filled">Filled: %1$d/16</string>
+    <string name="region_logic_hint">Tap a cell, then tap a digit. Clues are locked.</string>
+    <string name="region_logic_solved">Solved!</string>
+    <string name="region_logic_erase">Erase</string>
 
     <string name="level_title">Level %1$d</string>
     <string name="pixels_remaining">%1$d pixels left</string>

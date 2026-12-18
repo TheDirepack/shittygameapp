@@ -16,6 +16,11 @@ import java.util.Random
  * solution to the remaining cells in row-major order) always wins through the real
  * controller.
  *
+ * Difficulty scales with the level index: the number of removals allowed grows from
+ * [MIN_REMOVALS] (a nearly complete, tutorial board) toward the maximal uniquely
+ * solvable removal, so later levels ask the player to fill more cells. Uniqueness is
+ * still checked per removal, so a level never becomes ambiguous.
+ *
  * Determinism: the same (seed, levelIndex) always yields the same level. Randomness is a
  * local [Random] seeded from a splitmix64-style mix of both, never platform-global.
  */
@@ -25,10 +30,12 @@ class RegionLogicGenerator : ModeLevelGenerator<RegionLogicState, RegionLogicAct
 
     override fun generate(seed: Long, levelIndex: Int): GameLevel<RegionLogicState, RegionLogicAction> {
         require(levelIndex >= 0) { "levelIndex must be >= 0" }
-        val rng = Random(mixSeed(seed, levelIndex))
-        val solution = solvedGrid(rng)
+        // The solved grid and the removal order both depend only on the seed, so a bigger
+        // removal budget always removes a superset of a smaller one: the empty cell count
+        // rises monotonically with the level index and never falls.
+        val solution = solvedGrid(Random(mixSeed(seed, SOLUTION_STREAM)))
         check(RegionLogicConstraints.isSolved(solution)) { "generator produced an unsolved grid" }
-        val puzzle = removeClues(solution, rng)
+        val puzzle = removeClues(solution, seed, maxRemovals(levelIndex))
         val clues = puzzle.indices.filter { puzzle[it] != 0 }.toSet()
         val initialState = RegionLogicState(cells = puzzle, clues = clues)
         val witness = solution.indices
@@ -132,19 +139,49 @@ class RegionLogicGenerator : ModeLevelGenerator<RegionLogicState, RegionLogicAct
     }
 
     /**
-     * Removes clues in seeded random order, keeping a removal only while the puzzle keeps a
-     * unique solution. Each cell is tried at most once, so the solver runs are bounded.
+     * Clue removals allowed on one level: [MIN_REMOVALS] on the opening levels, one more
+     * per level, capped at the maximal removal (every cell tried at most once).
      */
-    private fun removeClues(solution: List<Int>, rng: Random): List<Int> {
+    private fun maxRemovals(levelIndex: Int): Int =
+        (MIN_REMOVALS + levelIndex).coerceAtMost(REGION_LOGIC_CELLS)
+
+    /**
+     * Removes clues in a seeded random order that depends only on [seed], not on the level
+     * index, so a larger budget always removes a superset of a smaller one and the empty
+     * cell count never falls as levels rise. Keeps a removal only while the puzzle keeps a
+     * unique solution, and stops once [budget] removals have been made; each cell is tried
+     * at most once, so the solver runs are bounded.
+     */
+    private fun removeClues(
+        solution: List<Int>,
+        seed: Long,
+        budget: Int,
+        removalRng: Random = Random(mixSeed(seed, REMOVAL_STREAM)),
+    ): List<Int> {
         val puzzle = solution.toMutableList()
-        val order = solution.indices.shuffled(rng)
+        val order = solution.indices.shuffled(removalRng)
+        var removals = 0
         for (index in order) {
+            if (removals >= budget) break
             val backup = puzzle[index]
             puzzle[index] = 0
             if (RegionLogicSolver.countSolutions(puzzle, limit = 2) != 1) {
                 puzzle[index] = backup
+            } else {
+                removals++
             }
         }
         return puzzle
+    }
+
+    companion object {
+        /** Clue removals allowed on level 0: the board starts nearly complete. */
+        const val MIN_REMOVALS = 5
+
+        /** Stream tag for the solved-grid permutations. */
+        private const val SOLUTION_STREAM = 1
+
+        /** Stream tag for the clue-removal order. */
+        private const val REMOVAL_STREAM = 0
     }
 }
