@@ -10,6 +10,12 @@ sealed interface ArrowEscapeChange {
         val direction: ArrowEscapeDirection,
     ) : ArrowEscapeChange
 
+    /** A tap cracked one layer of ice on a frozen arrow; the arrow stays on the board. */
+    data class IceCracked(
+        val arrowId: String,
+        val iceRemaining: Int,
+    ) : ArrowEscapeChange
+
     /** Emitted in the same drain as the removal that won the game. */
     data class OutcomeChanged(val from: Outcome, val to: Outcome) : ArrowEscapeChange
 }

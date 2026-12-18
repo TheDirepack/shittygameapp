@@ -2,6 +2,7 @@ package com.thedirepack.shittygameapp.game
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.thedirepack.shittygameapp.core.DifficultyTier
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.GridPosition
 import com.thedirepack.shittygameapp.core.ModeSession
@@ -13,6 +14,7 @@ import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardMode
 import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardState
 import com.thedirepack.shittygameapp.modes.shapeboard.ShapeCatalog
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import com.thedirepack.shittygameapp.session.ModeDifficultyEvaluators
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +25,7 @@ data class ShapeBoardUiState(
     val selectedOfferId: String?,
     val rotation: Int,
     val bestScore: Long,
+    val difficultyTier: DifficultyTier = DifficultyTier.EASY,
 ) {
     val outcome: Outcome get() = state.outcome
 
@@ -39,7 +42,10 @@ data class ShapeBoardUiState(
 class ShapeBoardViewModel(application: Application) : AndroidViewModel(application) {
     private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(ShapeBoardMode(), ShapeBoardGenerator())
+    private val binding = GameBinding(
+        ShapeBoardMode(),
+        ModeDifficultyEvaluators.rankedShapeBoardGenerator(),
+    )
 
     private var runIndex: Int = 0
     private var bestScore: Long = progressStore.load(PlayableMode.SHAPE_BOARD.id).bestScore

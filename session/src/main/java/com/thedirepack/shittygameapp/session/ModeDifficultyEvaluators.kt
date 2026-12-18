@@ -1,6 +1,7 @@
 package com.thedirepack.shittygameapp.session
 
 import com.thedirepack.shittygameapp.core.LevelDifficultyEvaluator
+import com.thedirepack.shittygameapp.core.SimulationOutcome
 import com.thedirepack.shittygameapp.core.WitnessDifficultyEvaluator
 import com.thedirepack.shittygameapp.levelgen.DifficultyCurve
 import com.thedirepack.shittygameapp.levelgen.RankedLevelGenerator
@@ -21,6 +22,19 @@ import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureState
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopAction
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopGenerator
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopState
+import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropAction
+import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropGenerator
+import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropMode
+import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropSolver
+import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropState
+import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseAction
+import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseGenerator
+import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseState
+import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardAction
+import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardGenerator
+import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardMode
+import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardPlacer
+import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardState
 import com.thedirepack.shittygameapp.modes.stacksort.StackSortAction
 import com.thedirepack.shittygameapp.modes.stacksort.StackSortChallengeGenerator
 import com.thedirepack.shittygameapp.modes.stacksort.StackSortState
@@ -78,7 +92,14 @@ object ModeDifficultyEvaluators {
                     st.arrows.count { it.cells.size >= 2 }.toDouble() / st.arrows.size
                 }
                 val sizeFactor = ((st.width * st.height) - 25.0) / 24.0
-                (arrowFactor * 0.50 + multiCellRatio * 0.25 + sizeFactor * 0.25).coerceIn(0.0, 1.0)
+                val iceFactor = if (st.arrows.isEmpty()) 0.0 else {
+                    st.arrows.count { it.isFrozen }.toDouble() / st.arrows.size
+                }
+                (arrowFactor * 0.40 + multiCellRatio * 0.20 + sizeFactor * 0.20 + iceFactor * 0.20)
+                    .coerceIn(0.0, 1.0)
+            },
+            tagExtractor = { st, _ ->
+                if (st.arrows.any { it.isFrozen }) setOf("frozen") else emptySet()
             },
         )
 
@@ -94,7 +115,102 @@ object ModeDifficultyEvaluators {
                 val layerFactor = maxLayer / 3.0
                 val categories = st.boardItems.map { it.category }.distinct().size
                 val catFactor = (categories - 2.0) / 7.0
-                (countFactor * 0.40 + layerFactor * 0.30 + catFactor * 0.30).coerceIn(0.0, 1.0)
+                val locked = st.boardItems.filter { it.isLocked }
+                val lockFactor = if (st.boardItems.isEmpty()) 0.0 else {
+                    (locked.size.toDouble() / st.boardItems.size) * 0.5 +
+                        (locked.maxOfOrNull { it.lockRemaining } ?: 0) / 4.0
+                }
+                (countFactor * 0.30 + layerFactor * 0.20 + catFactor * 0.25 + lockFactor * 0.25)
+                    .coerceIn(0.0, 1.0)
+            },
+            tagExtractor = { st, _ ->
+                if (st.boardItems.any { it.isLocked }) setOf("locked") else emptySet()
+            },
+        )
+
+/**
+ * Simulation-informed merge_drop difficulty. merge_drop is endless, so the simulation
+ * measures *slack* (see `WitnessDifficultyEvaluator.slackMetric`): a board where the
+ * greedy solver survives deep is easy, a board that kills it early is hard. The static
+ * obstacle/fill complexity keeps its weight, and the witness action count is not a
+ * difficulty signal here (it is a regression probe), so it carries no weight.
+ */
+val mergeDropEvaluator: LevelDifficultyEvaluator<MergeDropState, MergeDropAction> =
+    WitnessDifficultyEvaluator(
+        actionScale = 12.0,
+        actionWeight = 0.0,
+        workWeight = 0.0,
+        complexityWeight = 0.45,
+        simulator = MergeDropSolver.simulator(
+            controllerFactory = { level -> MergeDropMode().create(level, null) },
+            stepBudget = MergeDropSolver.DEFAULT_MERGE_SIMULATION_STEPS,
+        ),
+        simulationWeight = 0.55,
+        simulationMetric = { WitnessDifficultyEvaluator.slackMetric(it, MERGE_SIMULATION_SCALE) },
+        stateComplexity = { st ->
+            val cells = (st.board.width * st.board.height).coerceAtLeast(1)
+            val obstacleFactor = st.board.obstacles.size.toDouble() / cells
+            val filled = st.board.items.sumOf { it.cells.size }.toDouble() / cells
+            (obstacleFactor * 0.6 + filled * 0.4).coerceIn(0.0, 1.0)
+        },
+        tagExtractor = { st, report ->
+            buildSet {
+                if (st.board.obstacles.isNotEmpty()) add("obstacles")
+                if (report != null && report.outcome == SimulationOutcome.LOST) add("simulated-loss")
+            }
+        },
+    )
+
+/**
+ * Simulation-informed shape_board difficulty, same slack semantics as merge_drop: a
+ * hand that survives many greedy placements is easy, a hand that jams early is hard.
+ */
+val shapeBoardEvaluator: LevelDifficultyEvaluator<ShapeBoardState, ShapeBoardAction> =
+    WitnessDifficultyEvaluator(
+        actionScale = 30.0,
+        actionWeight = 0.0,
+        workWeight = 0.0,
+        complexityWeight = 0.45,
+        simulator = ShapeBoardPlacer.simulator(
+            controllerFactory = { level -> ShapeBoardMode().create(level, null) },
+            stepBudget = ShapeBoardPlacer.DEFAULT_SHAPE_SIMULATION_STEPS,
+        ),
+        simulationWeight = 0.55,
+        simulationMetric = { WitnessDifficultyEvaluator.slackMetric(it, SHAPE_SIMULATION_SCALE) },
+        stateComplexity = { st ->
+            val cells = (st.grid.size * st.grid.size).coerceAtLeast(1)
+            val filled = st.grid.occupied.size.toDouble() / cells
+            val offerFactor = ((st.offers.size - 1) / 2.0).coerceIn(0.0, 1.0)
+            (filled * 0.7 + offerFactor * 0.3).coerceIn(0.0, 1.0)
+        },
+    )
+
+/** Greedy merge_drop survival depth that counts as zero slack. */
+const val MERGE_SIMULATION_SCALE = 60.0
+
+/** Greedy shape_board placement depth that counts as zero slack. */
+const val SHAPE_SIMULATION_SCALE = 40.0
+
+val ropeReleaseEvaluator: LevelDifficultyEvaluator<RopeReleaseState, RopeReleaseAction> =
+        WitnessDifficultyEvaluator(
+            actionScale = 3.0,
+            workScale = 400.0,
+            actionWeight = 0.30,
+            workWeight = 0.20,
+            complexityWeight = 0.50,
+            stateComplexity = { st ->
+                val spikeFactor = (st.world.spikes.size / 4.0).coerceAtMost(1.0)
+                val bubbleFactor = (st.world.bubbles.size / 3.0).coerceAtMost(1.0)
+                val jointFactor = ((st.joints.size - 1) / 2.0).coerceIn(0.0, 1.0)
+                val starFactor = (st.world.collectibles.size / 3.0).coerceIn(0.0, 1.0)
+                (spikeFactor * 0.35 + bubbleFactor * 0.25 + jointFactor * 0.20 + starFactor * 0.20)
+                    .coerceIn(0.0, 1.0)
+            },
+            tagExtractor = { st, _ ->
+                buildSet {
+                    if (st.world.spikes.isNotEmpty()) add("spikes")
+                    if (st.world.bubbles.isNotEmpty()) add("floaters")
+                }
             },
         )
 
@@ -183,6 +299,24 @@ object ModeDifficultyEvaluators {
         poolSize: Int = 10,
     ): RankedLevelGenerator<TrayTriplesState, TrayTriplesAction> =
         RankedLevelGenerator(TrayTriplesGenerator(), trayTriplesEvaluator, curve, poolSize)
+
+    fun rankedMergeDropGenerator(
+        curve: DifficultyCurve = SawtoothDifficultyCurve(),
+        poolSize: Int = 10,
+    ): RankedLevelGenerator<MergeDropState, MergeDropAction> =
+        RankedLevelGenerator(MergeDropGenerator(), mergeDropEvaluator, curve, poolSize)
+
+    fun rankedRopeReleaseGenerator(
+        curve: DifficultyCurve = SawtoothDifficultyCurve(),
+        poolSize: Int = 8,
+    ): RankedLevelGenerator<RopeReleaseState, RopeReleaseAction> =
+        RankedLevelGenerator(RopeReleaseGenerator(), ropeReleaseEvaluator, curve, poolSize)
+
+    fun rankedShapeBoardGenerator(
+        curve: DifficultyCurve = SawtoothDifficultyCurve(),
+        poolSize: Int = 10,
+    ): RankedLevelGenerator<ShapeBoardState, ShapeBoardAction> =
+        RankedLevelGenerator(ShapeBoardGenerator(), shapeBoardEvaluator, curve, poolSize)
 
     fun rankedParkingLoopGenerator(
         curve: DifficultyCurve = SawtoothDifficultyCurve(),

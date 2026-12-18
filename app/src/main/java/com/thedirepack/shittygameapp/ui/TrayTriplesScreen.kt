@@ -21,10 +21,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +46,7 @@ import com.thedirepack.shittygameapp.core.ColorId
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.game.TrayTriplesUiState
 import com.thedirepack.shittygameapp.game.TrayTriplesViewModel
+import kotlinx.coroutines.delay
 
 private val TILE_GLYPHS = listOf("★", "●", "▲", "◆", "♥", "♣", "☀", "⚡", "✿", "❄", "☾", "♦")
 
@@ -176,11 +180,27 @@ private fun TrayTriplesBoardCanvas(
     modifier: Modifier = Modifier,
 ) {
     val latestUi by rememberUpdatedState(uiState)
+    // Locked-tap refusal cue: item id + flash start time, cleared after a short beat.
+    var lockedFlash by remember { mutableStateOf<Pair<String, Long>?>(null) }
     val glyphPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.DEFAULT_BOLD
             color = android.graphics.Color.WHITE
+        }
+    }
+    val frostTextPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            color = android.graphics.Color.WHITE
+        }
+    }
+
+    LaunchedEffect(lockedFlash) {
+        if (lockedFlash != null) {
+            delay(500)
+            lockedFlash = null
         }
     }
 
@@ -208,6 +228,11 @@ private fun TrayTriplesBoardCanvas(
                     val w = cell - 10f
                     val h = cell - 10f
                     if (pos.x in left..(left + w) && pos.y in top..(top + h)) {
+                        // The controller rejects locked taps with ITEM_LOCKED (no mutation);
+                        // flash the tile red locally as the refusal cue.
+                        if (item.isLocked && latestUi.outcome == Outcome.RUNNING) {
+                            lockedFlash = item.id to System.currentTimeMillis()
+                        }
                         onTapItem(item.id)
                         break
                     }
@@ -239,7 +264,12 @@ private fun TrayTriplesBoardCanvas(
             val h = cell - 10f
 
             val baseColor = ArtPalette.colorFor(ColorId((item.category % 12) + 1))
-            val tileColor = if (exposed) baseColor else baseColor.copy(alpha = 0.42f)
+            val isLockedFlash = item.id == lockedFlash?.first
+            val tileColor = when {
+                isLockedFlash -> Color(0xFFEF5350)
+                exposed -> baseColor
+                else -> baseColor.copy(alpha = 0.42f)
+            }
 
             drawRoundRect(
                 color = Color.Black.copy(alpha = if (exposed) 0.36f else 0.2f),
@@ -269,6 +299,50 @@ private fun TrayTriplesBoardCanvas(
                 top + h / 2f + glyphPaint.textSize * 0.35f,
                 glyphPaint,
             )
+
+            // Icy frost shell + countdown badge for locked tiles (locked items stay on the
+            // board and keep covering lower layers until every triple thaws them by one).
+            if (item.isLocked) {
+                drawRoundRect(
+                    color = Color(0xFFB3E5FC).copy(alpha = 0.48f),
+                    topLeft = Offset(left, top),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(14f, 14f),
+                )
+                drawRoundRect(
+                    color = Color(0xFFE1F5FE),
+                    topLeft = Offset(left + 2f, top + 2f),
+                    size = Size(w - 4f, h - 4f),
+                    cornerRadius = CornerRadius(12f, 12f),
+                    style = Stroke(width = 3f),
+                )
+                val badgeR = (w * 0.28f).coerceIn(12f, 20f)
+                val badgeX = left + w - badgeR - 3f
+                val badgeY = top + badgeR + 3f
+                drawCircle(
+                    color = Color(0xFF0277BD).copy(alpha = 0.92f),
+                    radius = badgeR,
+                    center = Offset(badgeX, badgeY),
+                )
+                frostTextPaint.textSize = badgeR
+                drawContext.canvas.nativeCanvas.drawText(
+                    "❄${item.lockRemaining}",
+                    badgeX,
+                    badgeY + frostTextPaint.textSize * 0.35f,
+                    frostTextPaint,
+                )
+            }
+
+            // Red refusal ring while the locked-tap flash is active.
+            if (isLockedFlash) {
+                drawRoundRect(
+                    color = Color(0xFFFF1744),
+                    topLeft = Offset(left, top),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(14f, 14f),
+                    style = Stroke(width = 5f),
+                )
+            }
         }
     }
 }

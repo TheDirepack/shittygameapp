@@ -5,12 +5,21 @@ package com.thedirepack.shittygameapp.modes.roperelease
  * ropes immediately drops the payload onto the shelf (loss); cutting `j1` first
  * swings the payload on `j2` toward the right-side receiver, where cutting `j2`
  * releases it into capture.
+ *
+ * Hazards are spikes that only punish early or wrong releases: a strip directly
+ * below the start point (an immediate full cut dies on the way to the shelf) and,
+ * at the heavy tier, a strip hugging the left wall. The winning swing stays above
+ * both, so the search for a release tick still finds the authored win.
  */
 class PendulumSwingTemplate : RopeTemplate {
 
     override val name: String = "pendulum_swing"
 
-    override fun layout(rng: RopeDeterministicRandom, jitterScale: Double): RopeReleaseState {
+    override fun layout(
+        rng: RopeDeterministicRandom,
+        jitterScale: Double,
+        hazardTier: Int,
+    ): RopeReleaseState {
         val startX = jitter(rng, units(34), units(2), jitterScale)
         val startY = jitter(rng, units(30), units(2), jitterScale)
 
@@ -38,6 +47,17 @@ class PendulumSwingTemplate : RopeTemplate {
             RopeCollectible("star_3", receiverCenter, units(95)),
         )
 
+        val spikes = when (hazardTier) {
+            HAZARD_NONE -> emptyList()
+            HAZARD_LIGHT -> listOf(
+                RopeSpike("spike_drop", units(28), units(58), units(40), units(64)),
+            )
+            else -> listOf(
+                RopeSpike("spike_drop", units(28), units(58), units(40), units(64)),
+                RopeSpike("spike_wall", units(0), units(24), units(8), units(100)),
+            )
+        }
+
         return RopeReleaseState(
             world = RopeWorld(
                 bounds = RopeLayout.BOUNDS,
@@ -45,6 +65,7 @@ class PendulumSwingTemplate : RopeTemplate {
                 receiver = receiver,
                 anchors = anchors,
                 collectibles = collectibles,
+                spikes = spikes,
             ),
             joints = joints,
             payload = RopePayload(startX, startY),

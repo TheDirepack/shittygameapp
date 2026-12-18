@@ -43,7 +43,8 @@ data class RopeReleaseState(
                 require(
                     outcome == Outcome.RUNNING ||
                         terminalReason == RopeLossReason.RESTING ||
-                        terminalReason == RopeLossReason.FLIGHT_LIMIT,
+                        terminalReason == RopeLossReason.FLIGHT_LIMIT ||
+                        terminalReason == RopeLossReason.SPIKED,
                 ) { "falling payload outcome mismatch" }
             }
             RopePayloadPhase.CAPTURED -> {

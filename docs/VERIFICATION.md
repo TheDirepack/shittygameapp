@@ -1,12 +1,12 @@
-# Verification report — 2026-12-13
+# Verification report — 2026-12-17
 
 ## Result
 
-- **1193 tests completed, 0 failures, 0 errors, 0 skipped.**
+- **1252 tests completed, 0 failures, 0 errors, 0 skipped.**
 - `:app:lintDebug` completed successfully.
 - `:app:assembleDebug` completed successfully and produced `app/build/outputs/apk/debug/app-debug.apk`.
 
-The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 49, level-generation 49, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 303, rules-flow 146, rules-action 275, session 48, verification 64, app 8.
+The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 68, level-generation 55, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 322, rules-flow 146, rules-action 285, session 53, verification 64, app 8.
 
 ## Command
 
@@ -21,14 +21,26 @@ On this machine, the build used JDK 21.0.13.1 at `/home/max/.local/share/jdks/jd
 ## Coverage
 
 - Core ant-art rules, multi-lane source dispatch, bottom-up perimeter BFS reachability (`AntArtPhysicsMode.PERIMETER_BOTTOM_UP`), shared `GranularSandPhysics`, exposure, slot lifecycle, atomic rejection, restore, and `SegmentIntersections` swipe-crossing geometry (`game-core`)
+- Simulation-verified generation: `LevelSimulator` / `WitnessSimulator` (canonical witness replay), `BoundedActionSearch` + `LevelSearchSpace` (bounded BFS that finds shortest wins and proves dead ends), `GreedyPolicySimulator`, `VerifiedLevelGenerator` with `SolvabilityRequirement.WinRequired` / `SurviveSteps`, and the simulation-informed `WitnessDifficultyEvaluator` (`survivalMetric` / `slackMetric`) (`game-core`, `level-generation`)
 - `:media`-quantized 12-template `ArtCatalog` / `MediaArtGenerator`, symmetric and falling-art generators, lane-striped source queues, deterministic seeds, and witness replay (`level-generation`)
 - Media quantization and bounded wave-function collapse (`media`, `wfc`)
 - Grid occupancy, directional drop, merge resolution, container transfer, active slots, and synchronous transport (`mechanics-*`)
 - Board, flow, and action game controllers and their generators (`rules-*`), including `StackSortChallengeGenerator` (4–9 colors, high-entropy mixing); `SandBlocksController` composing `GranularSandPhysics`; `rope_release` simultaneous tether+barrier re-projection, collectibles, `RopeSwipe`, and `PendulumSwingTemplate`; `collect_run` vector sliding, size-gated `CollectRunPickup.requiredLevel`, `CollectRunTimedGenerator`, and `CollectRunArenaGenerator`; and `CrowdLaneGenerator` plus `CrowdArenaMechanic` / `CrowdArenaGenerator`
+- Second-wave difficulty mechanics: frozen arrows (`iceRemaining`, crack-then-remove taps, `IceCracked` changes) in `arrow_escape`; locked tiles (`lockRemaining`, thaw-on-triple-clear, `ITEM_LOCKED`) in `tray_triples`; static obstacle cells (never occupied, never slid into, never spawned on) plus level-scaled starting tile counts in `merge_drop`; and buoyancy bubbles (lift capped at gravity) plus spike hazards (`RopeLossReason.SPIKED`, win-takes-precedence) with per-template hazard tiers in `rope_release`
+- Mode-owned solvers used by generation-time simulation: `MergeDropSolver` (greedy slide policy + search space) and `ShapeBoardPlacer` (greedy placement policy + legal placement enumeration)
 - Registry/session creation, snapshot restore, finite witness replay, and idempotent progress (`session`, `verification`)
 - App JSON snapshot codecs (including multi-lane `ant_art`, size-gated `collect_run`, and `CrowdArenaCodec`) and envelope round-trips across all 6 exposed vertical slices (`app`)
 
 The standard registry contains 19 working modes: `ant_art`, `stack_sort`, `arrow_escape`, `block_exit`, `shape_board`, `tray_triples`, `connect_pairs`, `region_logic`, `merge_drop`, `parking_loop`, `pixel_blaster`, `cargo_sort`, `sand_pits`, `rope_release`, `collect_run`, `gate_battle`, `crowd_lanes`, `scene_fix`, and `node_capture`. `collect_run` also exposes the `CollectRunTimedGenerator` (`collect_run_timed`) strategy inside the app's strategy selector.
+
+## Simulation-verified generation and difficulty mechanics (2026-12-17)
+
+- `game-core` gained the simulation contracts (`LevelSimulationReport`, `LevelSimulator`, `WitnessSimulator`, `LevelSearchSpace`, `BoundedActionSearch`, `GreedyPolicySimulator`) and `WitnessDifficultyEvaluator` gained an optional simulation term with `survivalMetric` (finite modes) and `slackMetric` (endless modes: a level the solver barely survives is hard).
+- `level-generation` gained `VerifiedLevelGenerator` + `SolvabilityRequirement`, which only emits levels the simulator proves playable and fails loudly when no candidate verifies.
+- `session` `ModeDifficultyEvaluators` now scores `merge_drop` and `shape_board` from simulated slack and exposes ranked generators for both plus `rope_release`; `DifficultyRankingVerificationTest` asserts endless levels survive their solver, ranked generation stays deterministic, and difficulty rises with level index.
+- Difficulty mechanics: `arrow_escape` frozen arrows, `tray_triples` locked tiles, `merge_drop` obstacle cells + level-scaled starting tiles, `rope_release` bubbles and spikes. Each generator keeps every emitted level solvable by construction (ice/lock counts capped by witness position, obstacles off the winning line and only committed while a legal slide remains, hazard tiers by template pass).
+- Live emulator checks on `emulator-5554` (APK built from this checkout): **Merge Drop** — obstacle cells render as immovable steel blocks, a slide merges and scores normally while the obstacle never receives a tile; **Arrow Escape** — level 5 (`Medium`, 6×6) shows a frozen arrow with the `❄ 1` badge, one tap cracks the ice (badge clears, arrow remains and still blocks other sweeps), and the arrow is removed only after its swept path is clear.
+- Not yet observed live: rope bubbles/spikes (level 17+ requires 13 consecutive rope wins; hazard placement, witness solvability and tier scheduling are covered by `RopeHazardTest` across 40 levels × 3 seeds plus the generator's own witness replay) and the tray-triples lock badge rendering (covered by `TrayTriplesLockedTileTest`).
 
 ## Emulator
 

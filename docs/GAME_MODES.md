@@ -25,7 +25,7 @@ Ordered stacks of colored items, default capacity four and two empty buffers. Se
 
 Entry points: `ArrowEscapeMode`, `ArrowEscapeGenerator`.
 
-Grid arrows have a direction and optional multi-cell footprint. Tapping an arrow removes it only if every cell in its swept path to the boundary is empty. Invalid taps do nothing. Generate by reverse legal removal placement and replay the witness. Test mutual blockers, long footprints, edges, and exposure after removal.
+Grid arrows have a direction and optional multi-cell footprint. Tapping an arrow removes it only if every cell in its swept path to the boundary is empty. Invalid taps do nothing. From `ArrowEscapeLevelConfig.ICE_START` the earliest-placed arrows carry `iceRemaining` layers: a tap on a frozen arrow is accepted but only cracks one layer (emitting `IceCracked`), and the arrow stays on the board until the last layer is gone. A frozen arrow still occupies its cells and still blocks other sweeps; the witness taps a frozen arrow once per layer plus once to remove it, so replay stays a win. Generate by reverse legal removal placement and replay the witness. Test mutual blockers, long footprints, edges, exposure after removal, and ice-crack taps.
 
 ### `modes.blockexit` — `block_exit`
 
@@ -43,7 +43,7 @@ Square grid with a deterministic offered bag of shapes. Place a shape only when 
 
 Entry points: `TrayTriplesMode`, `TrayTriplesGenerator`.
 
-Tap an exposed item into a capacity-seven tray and clear exact category triples before overflow failure. Recompute exposure after each removal/clear. Win only when board and tray are empty. Generate triples with a valid exposure/dispatch order and a real witness. Test the last tray slot completing a triple, two pending triples, hidden reveals, and rejected inaccessible items.
+Tap an exposed item into a capacity-seven tray and clear exact category triples before overflow failure. Recompute exposure after each removal/clear. From `TrayTriplesGenerator.LOCK_START` an item may carry `lockRemaining`: a locked item refuses taps (`ITEM_LOCKED`) and every completed triple thaws every still-locked board item by one. The generator caps each lock at the item's own triple index, so the witness always finds every lock thawed. Win only when board and tray are empty. Generate triples with a valid exposure/dispatch order and a real witness. Test the last tray slot completing a triple, two pending triples, hidden reveals, rejected inaccessible items, and locked items thawing in time.
 
 ### `modes.connectpairs` — `connect_pairs`
 
@@ -61,7 +61,7 @@ Implement a small deterministic constraint puzzle, defaulting to 4x4 Sudoku with
 
 Entry points: `MergeDropMode`, `MergeDropGenerator`.
 
-Implement 4x4 2048-style discrete movement. A slide moves every tile, merges each equal adjacent pair at most once per action, and spawns one seeded tile only when the board changed. Endless score continues until no move or merge is legal. State includes spawn RNG and score; restore must preserve both. Test (2,2,2,2), no-op actions, full board with a legal merge, maximum-tier policy, and deterministic undo/restore.
+Implement 4x4 2048-style discrete movement. A slide moves every tile, merges each equal adjacent pair at most once per action, and spawns one seeded tile only when the board changed. Endless score continues until no move or merge is legal. State includes spawn RNG and score; restore must preserve both. Levels may carry static obstacle cells (`GridBoard.obstacles`): tiles never occupy them, slides never enter them, and spawns never target them. The starting tile count grows with the level index, and the generator only commits obstacle sets that leave at least one legal slide, so no level is born terminal. Because the mode is endless, playability is proven by simulation (`MergeDropSolver` greedy solver) rather than a witness. Test (2,2,2,2), no-op actions, full board with a legal merge, obstacle-blocked slides and spawns, maximum-tier policy, and deterministic undo/restore.
 
 ## rules-flow packages and games
 
@@ -95,7 +95,7 @@ Bounded integer grid of empty/wall/colored grains and separate movable receivers
 
 Entry points: `RopeReleaseMode`, `RopeReleaseGenerator`.
 
-Use a minimal fixed-step point-payload physics model: anchors/joints suspend the payload until the player cuts a selected joint; then gravity and simple barrier collision determine movement toward a receiver. No engine or full rigid-body system. Use deterministic numeric types, bounded steps, explicit tolerance, and authored topology templates with seeded bounded variation. Test multi-support cuts, obstacle collision, loss after leaving bounds, and restore mid-flight.
+Use a minimal fixed-step point-payload physics model: anchors/joints suspend the payload until the player cuts a selected joint; then gravity and simple barrier collision determine movement toward a receiver. No engine or full rigid-body system. Use deterministic numeric types, bounded steps, explicit tolerance, and authored topology templates with seeded bounded variation. Worlds may also carry buoyancy bubbles (`RopeBubble`: lift capped at gravity, so the payload always keeps descending) and spike hazards (`RopeSpike`: loss with `RopeLossReason.SPIKED` on contact, with a receiver hit in the same tick still winning). Templates place hazards off the authored winning line and the hazard tier rises once every `RopeReleaseGenerator.HAZARD_CYCLE` passes, so every emitted layout stays solvable by construction and its witness replay still wins. Test multi-support cuts, obstacle collision, buoyancy, spike loss, win-over-spike precedence, loss after leaving bounds, and restore mid-flight.
 
 After a partial cut, uncut tethers constrain the payload using the shared `DistanceConstraints` projection, with bounded re-projection if a barrier and active tether conflict in the same tick. Cutting the last tether preserves current velocity. Initial uncut suspensions remain stationary. Worlds may declare optional `RopeCollectible` items collected once on contact, and `RopeSwipe` deterministically maps a `LineSegment` swipe onto crossed uncut joints in traversal order. Authored templates include a pendulum swing-and-release layout with an interleaved cut-swing-cut witness.
 

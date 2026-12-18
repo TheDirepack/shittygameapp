@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -60,6 +61,7 @@ fun RopeReleaseScreen(
         RopeLossReason.OUT_OF_BOUNDS -> stringResource(R.string.rope_lost_bounds)
         RopeLossReason.RESTING -> stringResource(R.string.rope_lost_resting)
         RopeLossReason.FLIGHT_LIMIT -> stringResource(R.string.rope_lost_flight)
+        RopeLossReason.SPIKED -> "💥 SPIKED"
         null -> stringResource(R.string.outcome_lost)
     }
 
@@ -69,6 +71,7 @@ fun RopeReleaseScreen(
             ModeTopBar(
                 title = stringResource(R.string.mode_rope_release_title),
                 levelIndex = uiState.levelIndex,
+                difficultyTier = uiState.difficultyTier,
                 onBack = onBack,
                 onRestart = viewModel::restartLevel,
             )
@@ -170,6 +173,16 @@ fun RopeReleaseScreen(
                     drawRect(Color(0xFFE1C598), Offset(size.width * 0.44f, size.height * 0.14f), Size(size.width * 0.46f, size.height * 0.28f))
                     drawRect(Color(0xFFCDA872), Offset(size.width * 0.10f, size.height * 0.62f), Size(size.width * 0.45f, size.height * 0.26f))
 
+                    // Spike hazard strips.
+                    world.spikes.forEach { spike ->
+                        drawSpikeHazard(
+                            left = mapX(spike.minX),
+                            top = mapY(spike.minY),
+                            right = mapX(spike.maxX),
+                            bottom = mapY(spike.maxY),
+                        )
+                    }
+
                     // Barriers as wood planks.
                     world.barriers.forEach { b ->
                         drawRoundRect(
@@ -183,6 +196,19 @@ fun RopeReleaseScreen(
                             topLeft = Offset(mapX(b.minX) + 3f, mapY(b.minY) + 3f),
                             size = Size((mapX(b.maxX) - mapX(b.minX) - 6f).coerceAtLeast(1f), (mapY(b.maxY) - mapY(b.minY) - 6f).coerceAtLeast(1f)),
                             cornerRadius = CornerRadius(6f, 6f),
+                        )
+                    }
+
+                    // Buoyancy bubbles as translucent floating orbs.
+                    world.bubbles.forEach { bubble ->
+                        val bubbleCenter = Offset(mapX(bubble.x), mapY(bubble.y))
+                        val bubbleR = (bubble.radius.toFloat() / spanX) * size.width
+                        drawCircle(Color(0xFF4FC3F7).copy(alpha = 0.30f), bubbleR, bubbleCenter)
+                        drawCircle(Color(0xFF81D4FA).copy(alpha = 0.60f), bubbleR, bubbleCenter, style = Stroke(3f))
+                        drawCircle(
+                            Color.White.copy(alpha = 0.80f),
+                            bubbleR * 0.18f,
+                            Offset(bubbleCenter.x - bubbleR * 0.32f, bubbleCenter.y - bubbleR * 0.32f),
                         )
                     }
 
@@ -289,4 +315,38 @@ private fun starPath(center: Offset, outerRadius: Float, innerRadius: Float): Pa
     }
     path.close()
     return path
+}
+
+/** Hazard strip: dark-red band with inward-pointing spike teeth along all four edges. */
+private fun DrawScope.drawSpikeHazard(left: Float, top: Float, right: Float, bottom: Float) {
+    val w = right - left
+    val h = bottom - top
+    drawRect(Color(0xFFB71C1C).copy(alpha = 0.92f), Offset(left, top), Size(w, h))
+    val toothH = 9f.coerceAtMost(h * 0.45f)
+    val toothW = 9f.coerceAtMost(w * 0.45f)
+    val teeth = Path()
+    val cols = maxOf(1, (w / 16f).toInt())
+    val rows = maxOf(1, (h / 16f).toInt())
+    for (i in 0 until cols) {
+        val x0 = left + i * (w / cols)
+        val x1 = left + (i + 1) * (w / cols)
+        teeth.moveTo(x0, top)
+        teeth.lineTo((x0 + x1) / 2f, top + toothH)
+        teeth.lineTo(x1, top)
+        teeth.moveTo(x0, bottom)
+        teeth.lineTo((x0 + x1) / 2f, bottom - toothH)
+        teeth.lineTo(x1, bottom)
+    }
+    for (i in 0 until rows) {
+        val y0 = top + i * (h / rows)
+        val y1 = top + (i + 1) * (h / rows)
+        teeth.moveTo(left, y0)
+        teeth.lineTo(left + toothW, (y0 + y1) / 2f)
+        teeth.lineTo(left, y1)
+        teeth.moveTo(right, y0)
+        teeth.lineTo(right - toothW, (y0 + y1) / 2f)
+        teeth.lineTo(right, y1)
+    }
+    drawPath(teeth, Color(0xFF7F0000))
+    drawRect(Color(0xFF4E0000), Offset(left, top), Size(w, h), style = Stroke(3f))
 }

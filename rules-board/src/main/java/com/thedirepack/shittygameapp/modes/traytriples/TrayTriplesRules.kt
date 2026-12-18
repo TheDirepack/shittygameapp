@@ -27,6 +27,16 @@ internal object TrayTriplesRules {
         }
 
     /**
+     * Thaws every still-locked item by one layer. Called once per accepted tap that
+     * completed at least one triple; ids and order are preserved so exposure and the
+     * remaining lock count stay deterministic.
+     */
+    fun thawLocked(boardItems: List<TrayTriplesItem>): List<TrayTriplesItem> =
+        boardItems.map { item ->
+            if (item.lockRemaining > 0) item.copy(lockRemaining = item.lockRemaining - 1) else item
+        }
+
+    /**
      * Clears every complete category triple in [tray], repeating until none remain.
      * When several categories are complete at once, the lowest category value clears
      * first; within a category the earliest-tapped triple (lowest tray indices) clears.

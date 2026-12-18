@@ -24,6 +24,10 @@ import java.util.Random
  * only when the shared occupancy engine accepts the footprint and the swept path validates
  * clear. A deterministic row-major fallback guarantees at least one arrow, so no level is
  * ever born already won.
+ *
+ * From [ArrowEscapeLevelConfig.ICE_START] the earliest-placed arrows carry ice layers: the
+ * witness taps each frozen arrow once per layer before the removal tap, so replay still
+ * wins through the real controller.
  */
 class ArrowEscapeGenerator : ModeLevelGenerator<ArrowEscapeState, ArrowEscapeAction> {
 
@@ -48,8 +52,19 @@ class ArrowEscapeGenerator : ModeLevelGenerator<ArrowEscapeState, ArrowEscapeAct
             board = placeLegally(board, fallback, config) ?: error("no arrow fits an empty board")
             placed += fallback
         }
+        // Freeze the earliest-placed arrows: they are removed last, so their extra ice
+        // taps never gate a later arrow's sweep.
+        val icedCount = config.maxIcedArrows.coerceAtMost(placed.size)
+        val arrows = placed.mapIndexed { index, arrow ->
+            if (index < icedCount) arrow.copy(iceRemaining = config.icePerArrow) else arrow
+        }
+        // A frozen arrow needs one tap per ice layer plus the removal tap.
         val witness: List<GameWitnessStep<ArrowEscapeAction>> =
-            placed.reversed().map { GameWitnessStep.Action<ArrowEscapeAction>(ArrowEscapeAction.Tap(it.id)) }
+            arrows.reversed().flatMap { arrow ->
+                List(arrow.iceRemaining + 1) {
+                    GameWitnessStep.Action<ArrowEscapeAction>(ArrowEscapeAction.Tap(arrow.id))
+                }
+            }
         val level = GameLevel(
             gameId = ArrowEscapeMode.ID,
             rulesVersion = ArrowEscapeMode.rulesVersion,
@@ -60,7 +75,7 @@ class ArrowEscapeGenerator : ModeLevelGenerator<ArrowEscapeState, ArrowEscapeAct
             initialState = ArrowEscapeState(
                 width = config.width,
                 height = config.height,
-                arrows = placed.toList(),
+                arrows = arrows.toList(),
             ),
             witness = witness,
         )

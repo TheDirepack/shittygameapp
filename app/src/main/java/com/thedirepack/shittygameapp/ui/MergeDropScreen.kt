@@ -1,6 +1,7 @@
 package com.thedirepack.shittygameapp.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -57,6 +59,7 @@ fun MergeDropScreen(
             ModeTopBar(
                 title = stringResource(R.string.mode_merge_drop_title),
                 levelIndex = uiState.levelIndex,
+                difficultyTier = uiState.difficultyTier,
                 onBack = onBack,
                 onRestart = viewModel::restartLevel,
             )
@@ -136,16 +139,40 @@ fun MergeDropScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             for (col in 0 until state.board.width) {
-                                val tile = tileByPos[GridPosition(row, col)]
+                                val position = GridPosition(row, col)
+                                val tile = tileByPos[position]
                                 val value = tile?.value
+                                val isObstacle = position in state.board.obstacles
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .aspectRatio(1f)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(tileColor(value)),
+                                        .background(
+                                            if (isObstacle) {
+                                                Brush.verticalGradient(
+                                                    listOf(Color(0xFF6E7681), Color(0xFF495057))
+                                                )
+                                            } else {
+                                                Brush.verticalGradient(
+                                                    listOf(tileColor(value), tileColor(value))
+                                                )
+                                            },
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
+                                    if (isObstacle) {
+                                        // Steel rim so blocked cells read as immovable walls.
+                                        Box(
+                                            modifier = Modifier
+                                                .matchParentSize()
+                                                .border(
+                                                    width = 2.dp,
+                                                    color = Color(0xFF343A40),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                ),
+                                        )
+                                    }
                                     if (value != null) {
                                         Text(
                                             text = value.toString(),

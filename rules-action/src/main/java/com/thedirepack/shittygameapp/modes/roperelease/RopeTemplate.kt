@@ -4,6 +4,9 @@ package com.thedirepack.shittygameapp.modes.roperelease
 internal object RopeLayout {
     val BOUNDS = RopeBounds(0L, 0L, units(100), units(160))
     val DROP_X = units(50)
+
+    /** Default world gravity, mirrored by [RopeWorld.gravityPerSecond]'s default. */
+    val GRAVITY = units(30)
 }
 
 /**
@@ -11,13 +14,26 @@ internal object RopeLayout {
  * variation. [jitterScale] shrinks every positional variation; at 0.0 the layout
  * reduces to the authored default, which is solvable by construction. Templates
  * never place geometry outside [RopeLayout.BOUNDS] and keep the drop line clear.
+ *
+ * [hazardTier] adds optional difficulty geometry (buoyancy bubbles and spike hazards)
+ * on later level cycles. Hazards are always placed off the authored winning line, so
+ * the zero-jitter default stays solvable by construction at every tier.
  */
 interface RopeTemplate {
     val name: String
 
     /** Builds a suspended initial state for one candidate layout. */
-    fun layout(rng: RopeDeterministicRandom, jitterScale: Double): RopeReleaseState
+    fun layout(rng: RopeDeterministicRandom, jitterScale: Double, hazardTier: Int): RopeReleaseState
 }
+
+/** No hazards: the authored default geometry of every template. */
+internal const val HAZARD_NONE = 0
+
+/** First hazard tier: bubbles slow the drop (or a single hazard strip appears). */
+internal const val HAZARD_LIGHT = 1
+
+/** Second hazard tier: more or stronger hazards, still off the winning line. */
+internal const val HAZARD_HEAVY = 2
 
 /**
  * Signed jitter of [base] by up to [amplitude] micros, scaled by [scale].

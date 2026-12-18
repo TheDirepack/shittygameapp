@@ -10,10 +10,10 @@ import com.thedirepack.shittygameapp.mechanics.grid.GridOccupancyEngine
  * word: first the cell (uniform over the empty cells in row-major order), then the
  * value (2 with probability 0.9, 4 with probability 0.1, from ten equally likely
  * unsigned residues). Placement goes through the shared occupancy engine so bounds,
- * duplicates and footprints stay its invariant.
+ * duplicates and footprints stay its invariant. Board obstacles are never spawn cells.
  */
 object MergeDropSpawnPolicy {
-    /** All unoccupied positions in stable row-major order. */
+    /** All unoccupied, obstacle-free positions in stable row-major order. */
     fun emptyPositions(board: GridBoard<Int>): List<GridPosition> {
         val occupied = HashSet<GridPosition>()
         for (item in board.items) occupied.addAll(item.cells)
@@ -21,7 +21,7 @@ object MergeDropSpawnPolicy {
         for (row in 0 until board.height) {
             for (column in 0 until board.width) {
                 val position = GridPosition(row, column)
-                if (position !in occupied) positions += position
+                if (position !in occupied && position !in board.obstacles) positions += position
             }
         }
         return positions

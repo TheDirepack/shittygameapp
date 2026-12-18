@@ -15,15 +15,17 @@ internal data class RopeAdvance(
  * Minimal fixed-step point-payload physics for `rope_release`.
  *
  * Per tick, in stable order:
- *  1. gravity is applied to the vertical velocity and both components are clamped
- *     to the world speed cap,
+ *  1. buoyancy is evaluated against the pre-move payload center, then gravity is
+ *     applied to the vertical velocity (minus the bubble lift) and both components
+ *     are clamped to the world speed cap,
  *  2. remaining tethers project the proposed position and outward velocity,
  *  3. horizontal and vertical barrier sweeps clamp movement and zero blocked velocity,
  *  4. when active tethers and a barrier conflict in the same tick, bounded re-projection
  *     passes resolve tether stretch against barriers, falling back to `(before.x, before.y)`
  *     with zero velocity if still wedged past tolerance,
  *  5. uncollected collectibles in reach are absorbed once in stable list order,
- *  6. capture is checked first (win takes precedence), then out-of-bounds, rest, and flight budget.
+ *  6. capture is checked first (win takes precedence), then spike hazards, out-of-bounds,
+ *     rest, and the flight budget.
  */
 internal object RopePhysics {
 
@@ -43,8 +45,10 @@ internal object RopePhysics {
         val changes = ArrayList<RopeReleaseChange>()
         val recordedContacts = HashSet<Pair<String, RopeContactAxis>>()
 
+        // Buoyancy is a pure function of the pre-move position, so replay is exact.
+        val lift = bubbleLift(world, before.x, before.y)
         var vx = clampSpeed(before.vx, world.maxSpeed)
-        var vy = clampSpeed(before.vy + tickDelta(world.gravityPerSecond), world.maxSpeed)
+        var vy = clampSpeed(before.vy + tickDelta(world.gravityPerSecond) - lift, world.maxSpeed)
 
         var x = before.x
         var y = before.y
@@ -145,6 +149,25 @@ internal object RopePhysics {
             )
         }
 
+        val spike = spikedBy(world, x, y)
+        if (spike != null) {
+            val payload = before.copy(x = x, y = y, vx = vx, vy = vy)
+            val next = state.copy(
+                payload = payload,
+                joints = joints,
+                ticksElapsed = tick,
+                flightTicks = flight,
+                restTicks = 0,
+                outcome = Outcome.LOST,
+                terminalReason = RopeLossReason.SPIKED,
+                collectedIds = collectedIds,
+            )
+            return RopeAdvance(
+                next,
+                changes + RopeReleaseChange.PayloadLost(RopeLossReason.SPIKED, tick, flight),
+            )
+        }
+
         val bounds = world.bounds
         if (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY) {
             val payload = before.copy(x = x, y = y, vx = vx, vy = vy, phase = RopePayloadPhase.GONE)
@@ -234,6 +257,14 @@ internal object RopePhysics {
         }
         return current
     }
+
+    /** Total per-tick lift of every bubble containing the payload center. */
+    private fun bubbleLift(world: RopeWorld, x: Long, y: Long): Long =
+        world.bubbles.filter { it.contains(x, y) }.sumOf { tickDelta(it.liftPerSecond) }
+
+    /** First spike hazard containing the payload center, in stable list order. */
+    private fun spikedBy(world: RopeWorld, x: Long, y: Long): RopeSpike? =
+        world.spikes.firstOrNull { it.contains(x, y) }
 
     private fun tetherViolated(x: Long, y: Long, constraints: List<DistanceConstraint>): Boolean =
         constraints.any { c ->

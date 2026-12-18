@@ -2,6 +2,7 @@ package com.thedirepack.shittygameapp.game
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.thedirepack.shittygameapp.core.DifficultyTier
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.ModeSession
 import com.thedirepack.shittygameapp.mechanics.drop.DropDirection
@@ -11,6 +12,7 @@ import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropGenerator
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropMode
 import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropState
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import com.thedirepack.shittygameapp.session.ModeDifficultyEvaluators
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +22,7 @@ data class MergeDropUiState(
     val state: MergeDropState,
     val bestScore: Long,
     val moves: Int,
+    val difficultyTier: DifficultyTier = DifficultyTier.EASY,
 ) {
     val maxTile: Int get() = state.board.items.maxOfOrNull { it.value } ?: 0
 }
@@ -28,7 +31,13 @@ class MergeDropViewModel(application: Application) : AndroidViewModel(applicatio
     private val store = ModeSnapshotStore(application)
     private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(MergeDropMode(), MergeDropGenerator())
+
+    // Ranked + simulation-verified: every board is proven playable by the greedy
+    // solver before the level is created, and its tier comes from simulated slack.
+    private val binding = GameBinding(
+        MergeDropMode(),
+        ModeDifficultyEvaluators.rankedMergeDropGenerator(),
+    )
 
     private var session: ModeSession<MergeDropState, MergeDropAction, MergeDropChange> =
         restoreOrStart()
@@ -95,6 +104,7 @@ class MergeDropViewModel(application: Application) : AndroidViewModel(applicatio
             state = st,
             bestScore = bestScore,
             moves = moves,
+            difficultyTier = ModeDifficultyEvaluators.mergeDropEvaluator.evaluate(session.level).tier,
         )
     }
 

@@ -55,6 +55,59 @@ data class RopeAnchor(
 }
 
 /**
+ * Circular buoyancy field. While the payload center is inside the circle, the bubble
+ * lifts the payload: [liftPerSecond] is subtracted from the gravity applied to the
+ * vertical velocity each tick. Lift never exceeds gravity, so a payload inside a
+ * bubble still descends, only more slowly.
+ */
+data class RopeBubble(
+    val id: String,
+    val x: Long,
+    val y: Long,
+    val radius: Long,
+    val liftPerSecond: Long,
+) {
+    init {
+        require(id.isNotBlank()) { "bubble id must not be blank" }
+        require(radius > 0L) { "bubble $id radius must be positive" }
+        require(liftPerSecond >= 0L) { "bubble $id lift must be non-negative" }
+    }
+
+    /** True when the point lies inside the bubble circle (inclusive edge). */
+    fun contains(x: Long, y: Long): Boolean {
+        val dx = x.toDouble() - this.x.toDouble()
+        val dy = y.toDouble() - this.y.toDouble()
+        val reach = radius.toDouble() + BUBBLE_CENTER_TOLERANCE_MICROS
+        return dx * dx + dy * dy <= reach * reach
+    }
+
+    private companion object {
+        /** A hair of slack so a payload exactly on the rim still counts as inside. */
+        const val BUBBLE_CENTER_TOLERANCE_MICROS = 1.0
+    }
+}
+
+/**
+ * Rectangular hazard zone. The payload is lost the moment its center enters the
+ * rectangle; a receiver hit in the same tick still wins, so win takes precedence.
+ */
+data class RopeSpike(
+    val id: String,
+    val minX: Long,
+    val minY: Long,
+    val maxX: Long,
+    val maxY: Long,
+) {
+    init {
+        require(id.isNotBlank()) { "spike id must not be blank" }
+        require(minX < maxX && minY < maxY) { "spike $id must have positive extent" }
+    }
+
+    /** True when the point lies inside the hazard rectangle (inclusive edges). */
+    fun contains(x: Long, y: Long): Boolean = x in minX..maxX && y in minY..maxY
+}
+
+/**
  * Static world description for one `rope_release` level. Positions are micro-units;
  * [gravityPerSecond] and [maxSpeed] are micro-units per second, gravity positive downward.
  * Obstacle and receiver ids share one namespace and must be unique so change records
@@ -71,6 +124,8 @@ data class RopeWorld(
     val maxFlightTicks: Int = MAX_FLIGHT_TICKS,
     val restTickLimit: Int = REST_TICK_LIMIT,
     val collectibles: List<RopeCollectible> = emptyList(),
+    val bubbles: List<RopeBubble> = emptyList(),
+    val spikes: List<RopeSpike> = emptyList(),
 ) {
     init {
         require(gravityPerSecond > 0) { "gravity must be positive" }
@@ -102,6 +157,27 @@ data class RopeWorld(
                 "collectible ${collectible.id} outside bounds"
             }
             require(collectibleIds.add(collectible.id)) { "duplicate collectible id ${collectible.id}" }
+        }
+        for (bubble in bubbles) {
+            require(bubble.x - bubble.radius >= bounds.minX && bubble.x + bubble.radius <= bounds.maxX) {
+                "bubble ${bubble.id} outside horizontal bounds"
+            }
+            require(bubble.y - bubble.radius >= bounds.minY && bubble.y + bubble.radius <= bounds.maxY) {
+                "bubble ${bubble.id} outside vertical bounds"
+            }
+            require(bubble.liftPerSecond <= gravityPerSecond) {
+                "bubble ${bubble.id} lift must not exceed gravity"
+            }
+            require(ids.add(bubble.id)) { "duplicate obstacle id ${bubble.id}" }
+        }
+        for (spike in spikes) {
+            require(spike.minX >= bounds.minX && spike.maxX <= bounds.maxX) {
+                "spike ${spike.id} outside horizontal bounds"
+            }
+            require(spike.minY >= bounds.minY && spike.maxY <= bounds.maxY) {
+                "spike ${spike.id} outside vertical bounds"
+            }
+            require(ids.add(spike.id)) { "duplicate obstacle id ${spike.id}" }
         }
     }
 }

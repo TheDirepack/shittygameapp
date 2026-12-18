@@ -15,6 +15,12 @@ import com.thedirepack.shittygameapp.core.Outcome
  * retry on independent RNG streams with a shrinking jitter ladder down to the
  * authored default, so generation is deterministic, bounded, and always
  * solvable.
+ *
+ * Difficulty geometry (buoyancy bubbles, spike hazards) is added by hazard tier,
+ * which rises once every [HAZARD_CYCLE] pass over the templates and is capped at
+ * [HAZARD_HEAVY]. Templates place hazards off the winning line, so a tier never
+ * turns a solvable layout into an unsolvable one; the witness search still
+ * validates every emitted layout tick for tick.
  */
 class RopeReleaseGenerator : ModeLevelGenerator<RopeReleaseState, RopeReleaseAction> {
 
@@ -25,9 +31,10 @@ class RopeReleaseGenerator : ModeLevelGenerator<RopeReleaseState, RopeReleaseAct
     override fun generate(seed: Long, levelIndex: Int): GameLevel<RopeReleaseState, RopeReleaseAction> {
         require(levelIndex >= 0) { "levelIndex must be non-negative" }
         val template = TEMPLATES[Math.floorMod(levelIndex, TEMPLATES.size)]
+        val hazardTier = hazardTierFor(levelIndex)
         for (attempt in JITTER_LADDER.indices) {
             val rngSeed = RopeDeterministicRandom.deriveSeed(id, version, seed, levelIndex, attempt.toLong())
-            val candidate = template.layout(RopeDeterministicRandom(rngSeed), JITTER_LADDER[attempt])
+            val candidate = template.layout(RopeDeterministicRandom(rngSeed), JITTER_LADDER[attempt], hazardTier)
             val witness = findWitness(template, candidate) ?: continue
             val level = GameLevel(
                 gameId = RopeReleaseMode.GAME_ID,
@@ -121,6 +128,10 @@ class RopeReleaseGenerator : ModeLevelGenerator<RopeReleaseState, RopeReleaseAct
         payload = state.payload.copy(phase = RopePayloadPhase.FALLING),
     )
 
+    /** Rises once every [HAZARD_CYCLE] passes over the templates, capped at [HAZARD_HEAVY]. */
+    private fun hazardTierFor(levelIndex: Int): Int =
+        (levelIndex / (TEMPLATES.size * HAZARD_CYCLE)).coerceAtMost(HAZARD_HEAVY)
+
     /** Replays the emitted witness through the real controller as a self-check. */
     private fun verifyWitness(level: GameLevel<RopeReleaseState, RopeReleaseAction>) {
         val controller = RopeReleaseController(level)
@@ -153,5 +164,8 @@ class RopeReleaseGenerator : ModeLevelGenerator<RopeReleaseState, RopeReleaseAct
 
         /** Bounded variation ladder; the final entry is the guaranteed default layout. */
         private val JITTER_LADDER = doubleArrayOf(1.0, 0.5, 0.25, 0.0)
+
+        /** Template passes before the first hazard tier appears. */
+        const val HAZARD_CYCLE = 4
     }
 }

@@ -12,8 +12,12 @@ import com.thedirepack.shittygameapp.core.GameMode
  * run:
  *
  * - board ∪ tray item ids are a subset of the level's ids; cleared items may be absent,
- * - every restored item (id, category, cell, layer) equals the level's definition,
+ * - every restored item's definition (id, category, cell, layer) equals the level's
+ *   definition,
  * - tray capacity and per-collection uniqueness are enforced by [TrayTriplesState].
+ *
+ * [TrayTriplesItem.lockRemaining] is mutable gameplay state (a completed triple thaws
+ * locked items), so a restored item may carry a lower lock count than the level's.
  *
  * This game keeps no hidden RNG in its state (all randomness lives in the generator),
  * so restoring the state is sufficient to continue play identically.
@@ -42,7 +46,8 @@ class TrayTriplesMode : GameMode<TrayTriplesState, TrayTriplesAction, Unit> {
             "restored item set does not match the level"
         }
         for ((itemId, item) in actual) {
-            require(item == expected[itemId]) {
+            val definition = expected[itemId]
+            require(definition != null && item.sameDefinitionAs(definition)) {
                 "restored item $itemId does not match the level definition"
             }
         }

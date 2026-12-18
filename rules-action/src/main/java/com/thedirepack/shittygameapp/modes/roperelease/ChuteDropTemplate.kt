@@ -6,12 +6,19 @@ package com.thedirepack.shittygameapp.modes.roperelease
  * into the receiver at the bottom. Optional ledges protrude from the walls but
  * always leave a margin of at least 8 units to the drop line, so they are
  * near-miss obstacles on winning runs and never deflect the payload.
+ *
+ * Hazards are buoyancy bubbles on the drop line: lift never exceeds gravity, so a
+ * payload always keeps descending, only more slowly, and the authored win is intact.
  */
 class ChuteDropTemplate : RopeTemplate {
 
     override val name: String = "chute_drop"
 
-    override fun layout(rng: RopeDeterministicRandom, jitterScale: Double): RopeReleaseState {
+    override fun layout(
+        rng: RopeDeterministicRandom,
+        jitterScale: Double,
+        hazardTier: Int,
+    ): RopeReleaseState {
         val dropX = RopeLayout.DROP_X
         val halfGap = jitter(rng, units(12), units(3), jitterScale)
         val wallTop = jitter(rng, units(30), units(6), jitterScale)
@@ -53,6 +60,20 @@ class ChuteDropTemplate : RopeTemplate {
             RopeCollectible("star_2", dropX, units(82)),
             RopeCollectible("star_3", dropX, units(112)),
         )
+        // Bubbles sit high in the chute, inside the acceleration phase of the drop (the
+        // payload reaches the world speed cap after roughly 60 units of fall), so a
+        // partial lift still costs flight ticks. A full lift holds the entry speed
+        // steady, which matters even after the cap.
+        val bubbles = when (hazardTier) {
+            HAZARD_NONE -> emptyList()
+            HAZARD_LIGHT -> listOf(
+                RopeBubble("bubble_1", dropX, units(48), units(7), RopeLayout.GRAVITY * 75L / 100L),
+            )
+            else -> listOf(
+                RopeBubble("bubble_1", dropX, units(40), units(8), RopeLayout.GRAVITY),
+                RopeBubble("bubble_2", dropX, units(88), units(8), RopeLayout.GRAVITY),
+            )
+        }
         return RopeReleaseState(
             world = RopeWorld(
                 bounds = RopeLayout.BOUNDS,
@@ -60,6 +81,7 @@ class ChuteDropTemplate : RopeTemplate {
                 receiver = receiver,
                 anchors = anchors,
                 collectibles = collectibles,
+                bubbles = bubbles,
             ),
             joints = joints,
             payload = RopePayload(dropX, units(20)),

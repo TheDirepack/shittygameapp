@@ -12,7 +12,8 @@ import com.thedirepack.shittygameapp.core.Outcome
  * Rejection order: [ArrowEscapeRejection.GAME_FINISHED] before any action-specific check.
  * Rejected actions never mutate state. An accepted tap removes the arrow atomically through
  * the shared occupancy engine after the engine validates its swept path; invalid taps
- * (unknown or removed arrow, blocked sweep) do nothing.
+ * (unknown or removed arrow, blocked sweep) do nothing. A tap on a frozen arrow is accepted
+ * but only cracks one layer of ice, leaving the arrow on the board.
  *
  * Win: the board holds no arrows. There is no loss condition; an unsolvable board simply
  * stays running (generators never produce one).
@@ -69,6 +70,15 @@ class ArrowEscapeController(
     ): GameActionResult<ArrowEscapeState> {
         val arrow = s.arrow(action.arrowId)
             ?: return rejected(s, ArrowEscapeRejection.ARROW_NOT_FOUND)
+        if (arrow.isFrozen) {
+            val iceRemaining = arrow.iceRemaining - 1
+            val next = s.copy(
+                arrows = s.arrows.map { if (it.id == arrow.id) it.copy(iceRemaining = iceRemaining) else it },
+                pendingChanges = s.pendingChanges + ArrowEscapeChange.IceCracked(arrow.id, iceRemaining),
+            )
+            current = next
+            return GameActionResult(accepted = true, state = next, rejectionCode = null)
+        }
         val board = ArrowEscapeRules.gridBoardOf(s)
         val swept = ArrowEscapeRules.sweptCells(arrow, s.width, s.height)
         if (ArrowEscapeRules.sweepBlocked(board, swept)) {

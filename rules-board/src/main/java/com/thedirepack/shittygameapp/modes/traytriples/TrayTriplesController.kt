@@ -10,12 +10,13 @@ import com.thedirepack.shittygameapp.core.Outcome
  * Controller for tray triples.
  *
  * Rejection order for [dispatch]: GAME_FINISHED (terminal outcome) → ITEM_NOT_FOUND →
- * ITEM_NOT_EXPOSED. Rejected actions never mutate state.
+ * ITEM_LOCKED → ITEM_NOT_EXPOSED. Rejected actions never mutate state.
  *
  * Accepted tap pipeline, applied atomically:
  *  1. remove the item from the board,
  *  2. append it to the tray,
- *  3. clear every complete category triple (see [TrayTriplesRules.resolveTriples]).
+ *  3. clear every complete category triple (see [TrayTriplesRules.resolveTriples]),
+ *  4. when at least one triple cleared, thaw every still-locked board item by one.
  *
  * Outcome after resolution, win first: board and tray both empty → WON; otherwise a
  * tray that still holds [TrayTriplesRules.TRAY_CAPACITY] items → LOST; otherwise a
@@ -51,11 +52,17 @@ class TrayTriplesController(
         }
         val item = s.boardItems.firstOrNull { it.id == itemId }
             ?: return rejected(s, TrayTriplesRejection.ITEM_NOT_FOUND)
+        if (item.isLocked) {
+            return rejected(s, TrayTriplesRejection.ITEM_LOCKED)
+        }
         if (!TrayTriplesRules.isExposed(item, s.boardItems)) {
             return rejected(s, TrayTriplesRejection.ITEM_NOT_EXPOSED)
         }
-        val board = s.boardItems.filterNot { it.id == item.id }
-        val tray = TrayTriplesRules.resolveTriples(s.tray + item)
+        val boardWithoutTapped = s.boardItems.filterNot { it.id == item.id }
+        val trayWithTapped = s.tray + item
+        val tray = TrayTriplesRules.resolveTriples(trayWithTapped)
+        val cleared = trayWithTapped.size - tray.size
+        val board = if (cleared > 0) TrayTriplesRules.thawLocked(boardWithoutTapped) else boardWithoutTapped
         val outcome = when {
             board.isEmpty() && tray.isEmpty() -> Outcome.WON
             tray.size >= TrayTriplesRules.TRAY_CAPACITY -> Outcome.LOST

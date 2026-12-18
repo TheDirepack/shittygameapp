@@ -3,6 +3,7 @@ package com.thedirepack.shittygameapp.game
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.thedirepack.shittygameapp.core.DifficultyTier
 import com.thedirepack.shittygameapp.core.GameBinding
 import com.thedirepack.shittygameapp.core.LineSegment
 import com.thedirepack.shittygameapp.core.ModeSession
@@ -10,11 +11,11 @@ import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.modes.roperelease.RopePayloadPhase
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseAction
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseChange
-import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseGenerator
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseMode
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseState
 import com.thedirepack.shittygameapp.modes.roperelease.RopeSwipe
 import com.thedirepack.shittygameapp.session.DefaultSessionFactory
+import com.thedirepack.shittygameapp.session.ModeDifficultyEvaluators
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 data class RopeReleaseUiState(
     val levelIndex: Int,
     val state: RopeReleaseState,
+    val difficultyTier: DifficultyTier = DifficultyTier.EASY,
 ) {
     val totalStars: Int get() = state.world.collectibles.size
     val collectedStars: Int get() = state.collectedIds.size
@@ -37,7 +39,7 @@ class RopeReleaseViewModel(application: Application) : AndroidViewModel(applicat
     private val store = ModeSnapshotStore(application)
     private val progressStore = HubProgressStore(application)
     private val factory = DefaultSessionFactory(BASE_SEED)
-    private val binding = GameBinding(RopeReleaseMode(), RopeReleaseGenerator())
+    private val binding = GameBinding(RopeReleaseMode(), ModeDifficultyEvaluators.rankedRopeReleaseGenerator())
 
     private var session: ModeSession<RopeReleaseState, RopeReleaseAction, RopeReleaseChange> =
         restoreOrStart()
@@ -166,6 +168,7 @@ class RopeReleaseViewModel(application: Application) : AndroidViewModel(applicat
         RopeReleaseUiState(
             levelIndex = session.level.levelIndex,
             state = session.controller.state,
+            difficultyTier = ModeDifficultyEvaluators.ropeReleaseEvaluator.evaluate(session.level).tier,
         )
 
     private fun publish() {

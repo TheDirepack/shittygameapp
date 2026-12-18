@@ -1,5 +1,10 @@
 package com.thedirepack.shittygameapp.ui
 
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,9 +25,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +42,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -158,6 +169,27 @@ private fun ArrowEscapeBoardCanvas(
     modifier: Modifier = Modifier,
 ) {
     val latestState by rememberUpdatedState(uiState.state)
+    var crackFlashId by remember { mutableStateOf<String?>(null) }
+    var crackFlashNonce by remember { mutableLongStateOf(0L) }
+    val crackPulse = remember { Animatable(0f) }
+    val frostTextPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            color = android.graphics.Color.WHITE
+        }
+    }
+
+    // Brief ice-crack pulse: snap to full, then fade out; restarted on every crack.
+    LaunchedEffect(crackFlashNonce) {
+        if (crackFlashNonce > 0L) {
+            crackPulse.snapTo(1f)
+            crackPulse.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+            )
+        }
+    }
 
     Canvas(
         modifier = modifier.pointerInput(Unit) {
@@ -171,6 +203,13 @@ private fun ArrowEscapeBoardCanvas(
                     arrow.cells.any { it.row == row && it.column == col }
                 }
                 if (hit != null) {
+                    // The controller always accepts a tap on a frozen arrow and cracks one ice
+                    // layer, so pulse the arrow as ice-crack feedback. This stays distinct from
+                    // the red refusal flash driven by blockedArrowId (SWEEP_BLOCKED).
+                    if (st.outcome == Outcome.RUNNING && hit.iceRemaining > 0) {
+                        crackFlashId = hit.id
+                        crackFlashNonce++
+                    }
                     onTapArrow(hit.id)
                 }
             }
@@ -194,6 +233,7 @@ private fun ArrowEscapeBoardCanvas(
         }
 
         // Draw arrows
+        val crackPulseValue = crackPulse.value
         for (arrow in st.arrows) {
             val minR = arrow.cells.minOf { it.row }
             val maxR = arrow.cells.maxOf { it.row }
@@ -204,6 +244,16 @@ private fun ArrowEscapeBoardCanvas(
             val top = minR * cellH + 5f
             val width = (maxC - minC + 1) * cellW - 10f
             val height = (maxR - minR + 1) * cellH - 10f
+
+            // Ice-crack feedback: brief scale pulse around the bar center while the pulse fades.
+            val arrowPulse = if (arrow.id == crackFlashId) crackPulseValue else 0f
+            val pulseScale = 1f + 0.12f * arrowPulse
+            val cx = left + width / 2f
+            val cy = top + height / 2f
+            val drawWidth = width * pulseScale
+            val drawHeight = height * pulseScale
+            val drawLeft = cx - drawWidth / 2f
+            val drawTop = cy - drawHeight / 2f
 
             val isBlockedFlash = arrow.id == uiState.blockedArrowId
             val baseColor = when (arrow.direction) {
@@ -216,27 +266,25 @@ private fun ArrowEscapeBoardCanvas(
 
             drawRoundRect(
                 color = Color.Black.copy(alpha = 0.28f),
-                topLeft = Offset(left, top + 4f),
-                size = Size(width, height),
+                topLeft = Offset(drawLeft, drawTop + 4f),
+                size = Size(drawWidth, drawHeight),
                 cornerRadius = CornerRadius(cellMin * 0.22f, cellMin * 0.22f),
             )
             drawRoundRect(
                 color = tileColor,
-                topLeft = Offset(left, top),
-                size = Size(width, height),
+                topLeft = Offset(drawLeft, drawTop),
+                size = Size(drawWidth, drawHeight),
                 cornerRadius = CornerRadius(cellMin * 0.22f, cellMin * 0.22f),
             )
             drawRoundRect(
                 color = Color.White.copy(alpha = 0.32f),
-                topLeft = Offset(left + 2f, top + 2f),
-                size = Size(width - 4f, height - 4f),
+                topLeft = Offset(drawLeft + 2f, drawTop + 2f),
+                size = Size(drawWidth - 4f, drawHeight - 4f),
                 cornerRadius = CornerRadius(cellMin * 0.18f, cellMin * 0.18f),
                 style = Stroke(width = 2f),
             )
 
             // Crisp directional chevron at center of the arrow bar
-            val cx = left + width / 2f
-            val cy = top + height / 2f
             val r = cellMin * 0.22f
             val chevron = Path().apply {
                 when (arrow.direction) {
@@ -267,6 +315,45 @@ private fun ArrowEscapeBoardCanvas(
                 }
             }
             drawPath(chevron, Color.White.copy(alpha = 0.92f))
+
+            // Icy frost shell + countdown badge for frozen arrows
+            if (arrow.isFrozen) {
+                drawRoundRect(
+                    color = Color(0xFFB3E5FC).copy(alpha = 0.48f),
+                    topLeft = Offset(drawLeft, drawTop),
+                    size = Size(drawWidth, drawHeight),
+                    cornerRadius = CornerRadius(cellMin * 0.22f, cellMin * 0.22f),
+                )
+                drawRoundRect(
+                    color = Color(0xFFE1F5FE),
+                    topLeft = Offset(drawLeft + 2f, drawTop + 2f),
+                    size = Size(drawWidth - 4f, drawHeight - 4f),
+                    cornerRadius = CornerRadius(cellMin * 0.18f, cellMin * 0.18f),
+                    style = Stroke(width = 3.5f),
+                )
+                drawCircle(
+                    color = Color(0xFF0277BD).copy(alpha = 0.90f),
+                    radius = cellMin * 0.30f,
+                    center = Offset(cx, cy),
+                )
+                frostTextPaint.textSize = cellMin * 0.30f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "❄ ${arrow.iceRemaining}",
+                    cx,
+                    cy + frostTextPaint.textSize * 0.35f,
+                    frostTextPaint,
+                )
+            }
+
+            // Ice-crack flash on top of the tile, fading out with the pulse
+            if (arrowPulse > 0f) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.55f * arrowPulse),
+                    topLeft = Offset(drawLeft, drawTop),
+                    size = Size(drawWidth, drawHeight),
+                    cornerRadius = CornerRadius(cellMin * 0.22f, cellMin * 0.22f),
+                )
+            }
         }
     }
 }

@@ -6,11 +6,19 @@ import com.thedirepack.shittygameapp.core.ModeState
 import com.thedirepack.shittygameapp.core.Outcome
 import com.thedirepack.shittygameapp.levelgen.MonotonicDifficultyCurve
 import com.thedirepack.shittygameapp.levelgen.RankedLevelGenerator
+import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeLevelConfig
 import com.thedirepack.shittygameapp.modes.arrowescape.ArrowEscapeMode
 import com.thedirepack.shittygameapp.modes.blockexit.BlockExitMode
 import com.thedirepack.shittygameapp.modes.connectpairs.ConnectPairsMode
+import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropMode
+import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropSolver
 import com.thedirepack.shittygameapp.modes.nodecapture.NodeCaptureMode
 import com.thedirepack.shittygameapp.modes.parkingloop.ParkingLoopMode
+import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseGenerator
+import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseMode
+import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardMode
+import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardPlacer
+import com.thedirepack.shittygameapp.modes.traytriples.TrayTriplesGenerator
 import com.thedirepack.shittygameapp.modes.traytriples.TrayTriplesMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,10 +26,16 @@ import org.junit.Test
 
 /**
  * Cross-mode verification of programmatic difficulty evaluation and ranked level generation.
- * Ensures every ranked level replays its witness to WON and that difficulty scores rise
- * meaningfully from early onboarding levels to later levels.
+ * Ensures every ranked level replays its witness to WON, that simulation-verified endless
+ * levels survive their mode's solver, and that difficulty scores rise meaningfully from
+ * early onboarding levels to later levels.
  */
 class DifficultyRankingVerificationTest {
+
+    private companion object {
+        /** Greedy merge_drop survival depth every generated level must exceed. */
+        const val SURVIVE_MIN_STEPS = 8
+    }
 
     @Test
     fun connectPairsRankedLevelsAreWinnableAndDeterministic() {
@@ -97,6 +111,89 @@ class DifficultyRankingVerificationTest {
         val early = (0..2).map { ranked.generateRanked(6006L, it).metrics.score }.average()
         val late = (7..9).map { ranked.generateRanked(6006L, it).metrics.score }.average()
         assertTrue("Expected late Tower War difficulty ($late) > early ($early)", late > early)
+    }
+
+    @Test
+    fun arrowEscapeFreezesArrowsOnLaterRankedLevels() {
+        val ranked = ModeDifficultyEvaluators.rankedArrowEscapeGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        val iceLevel = ranked.generateRanked(8008L, ArrowEscapeLevelConfig.ICE_START)
+        assertTrue(
+            "expected frozen arrows at the first ice level",
+            iceLevel.level.initialState.arrows.any { it.isFrozen },
+        )
+        assertTrue("expected 'frozen' tag", "frozen" in iceLevel.metrics.tags)
+        val plain = ranked.generateRanked(8008L, 0)
+        assertTrue("early levels have no ice", plain.level.initialState.arrows.none { it.isFrozen })
+    }
+
+    @Test
+    fun trayTriplesLocksTilesOnLaterRankedLevels() {
+        val ranked = ModeDifficultyEvaluators.rankedTrayTriplesGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        val locked = ranked.generateRanked(9009L, TrayTriplesGenerator.LOCK_START + 3)
+        assertTrue(
+            "expected locked tiles at the lock level",
+            locked.level.initialState.boardItems.any { it.isLocked },
+        )
+        assertTrue("expected 'locked' tag", "locked" in locked.metrics.tags)
+        val plain = ranked.generateRanked(9009L, 0)
+        assertTrue("early levels have no locks", plain.level.initialState.boardItems.none { it.isLocked })
+    }
+
+    @Test
+    fun mergeDropRankedLevelsStayPlayableUnderSimulation() {
+        val ranked = ModeDifficultyEvaluators.rankedMergeDropGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        for (levelIndex in 0..7) {
+            val first = ranked.generateRanked(4242L, levelIndex)
+            val second = ranked.generateRanked(4242L, levelIndex)
+            assertEquals("Determinism failed for merge_drop lv=$levelIndex", first, second)
+            assertTrue(first.metrics.score in 0.0..1.0)
+            val report = MergeDropSolver.simulator({ level -> MergeDropMode().create(level, null) })
+                .simulate(first.level)
+            assertTrue(
+                "merge_drop lv=$levelIndex must survive the greedy solver, got $report",
+                report.steps.size >= SURVIVE_MIN_STEPS,
+            )
+        }
+        val early = (0..2).map { ranked.generateRanked(4242L, it).metrics.score }.average()
+        val late = (7..9).map { ranked.generateRanked(4242L, it).metrics.score }.average()
+        assertTrue("Expected late merge_drop difficulty ($late) > early ($early)", late > early)
+    }
+
+    @Test
+    fun shapeBoardRankedLevelsStayPlayableUnderSimulation() {
+        val ranked = ModeDifficultyEvaluators.rankedShapeBoardGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        for (levelIndex in 0..7) {
+            val first = ranked.generateRanked(5150L, levelIndex)
+            assertEquals(
+                "Determinism failed for shape_board lv=$levelIndex",
+                first,
+                ranked.generateRanked(5150L, levelIndex),
+            )
+            val report = ShapeBoardPlacer.simulator({ level -> ShapeBoardMode().create(level, null) })
+                .simulate(first.level)
+            assertTrue(
+                "shape_board lv=$levelIndex must accept at least one placement, got $report",
+                report.steps.size >= 1,
+            )
+        }
+    }
+
+    @Test
+    fun ropeReleaseRankedLevelsReplayWitnessWinsWithHazards() {
+        val ranked = ModeDifficultyEvaluators.rankedRopeReleaseGenerator(MonotonicDifficultyCurve(), poolSize = 5)
+        verifyRankedMode(
+            mode = RopeReleaseMode(),
+            ranked = ranked,
+            seed = 6161L,
+        )
+        val hazardLevel = ranked.generateRanked(6161L, 4 * RopeReleaseGenerator.HAZARD_CYCLE)
+        val world = hazardLevel.level.initialState.world
+        assertTrue(
+            "hazard cycle adds bubbles or spikes",
+            world.bubbles.isNotEmpty() || world.spikes.isNotEmpty(),
+        )
+        val tags = hazardLevel.metrics.tags
+        assertTrue("expected 'floaters' or 'spikes' tag, got $tags", "floaters" in tags || "spikes" in tags)
     }
 
     private fun <S : ModeState, A, C> verifyRankedMode(

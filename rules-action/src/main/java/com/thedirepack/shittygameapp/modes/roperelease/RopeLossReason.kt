@@ -10,4 +10,7 @@ enum class RopeLossReason {
 
     /** The payload neither landed in the receiver nor left bounds within the flight budget. */
     FLIGHT_LIMIT,
+
+    /** The payload center entered a spike hazard. */
+    SPIKED,
 }

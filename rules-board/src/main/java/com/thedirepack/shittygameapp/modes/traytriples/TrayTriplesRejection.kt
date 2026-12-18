@@ -8,6 +8,9 @@ enum class TrayTriplesRejection {
     /** No item with the requested id remains on the board. */
     ITEM_NOT_FOUND,
 
+    /** The item exists but is still locked; every completed triple thaws locked items. */
+    ITEM_LOCKED,
+
     /** The item exists but a higher-layer item covers it on its cell. */
     ITEM_NOT_EXPOSED,
 }

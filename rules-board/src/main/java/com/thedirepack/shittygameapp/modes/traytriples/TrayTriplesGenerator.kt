@@ -19,6 +19,11 @@ import kotlin.random.Random
  * therefore playable, and triple-by-triple tapping never fills the tray past three, so
  * the emitted witness always reaches a legal win through the real controller. The
  * witness is replayable tap-for-tap via [TrayTriplesAction.Tap].
+ *
+ * From [LOCK_START] an item's lock count is its own triple index (capped by [MAX_LOCK]):
+ * when the witness reaches that triple, exactly that many earlier triples have already
+ * cleared, so every lock has already thawed. Locked items therefore cost taps elsewhere
+ * first without ever gating the witness.
  */
 class TrayTriplesGenerator : ModeLevelGenerator<TrayTriplesState, TrayTriplesAction> {
     override val id: String = GAME_ID
@@ -41,11 +46,14 @@ class TrayTriplesGenerator : ModeLevelGenerator<TrayTriplesState, TrayTriplesAct
         }
 
         // Tap order: shuffle within each category, chunk into triples, shuffle triples.
-        val tapOrder: List<String> = itemCategory.entries
+        val triples: List<List<String>> = itemCategory.entries
             .groupBy({ it.value }, { it.key })
             .flatMap { (_, ids) -> ids.shuffled(rng).chunked(3) }
             .shuffled(rng)
-            .flatten()
+        val tapOrder: List<String> = triples.flatten()
+        val tripleIndexOf: Map<String, Int> = triples.withIndex()
+            .flatMap { (index, triple) -> triple.map { it to index } }
+            .toMap()
 
         // Assign cells round-robin over a shuffled cell list; tap-order position
         // decides the stack: earliest-tapped sits on top (highest layer) per cell.
@@ -55,6 +63,8 @@ class TrayTriplesGenerator : ModeLevelGenerator<TrayTriplesState, TrayTriplesAct
         val solutionIndex = tapOrder.withIndex().associate { (index, id) -> id to index }
         val cellOf = HashMap<String, Pair<Int, Int>>(tapOrder.size)
         tapOrder.forEachIndexed { index, itemId -> cellOf[itemId] = shuffledCells[index % shuffledCells.size] }
+
+        val lockCap = if (levelIndex < LOCK_START) 0 else minOf(MAX_LOCK, 1 + (levelIndex - LOCK_START) / LOCK_START)
 
         val byCell = HashMap<Pair<Int, Int>, MutableList<String>>()
         for (itemId in tapOrder) {
@@ -70,6 +80,7 @@ class TrayTriplesGenerator : ModeLevelGenerator<TrayTriplesState, TrayTriplesAct
                     cellX = cell.first,
                     cellY = cell.second,
                     layer = sortedByTap.size - 1 - position,
+                    lockRemaining = minOf(tripleIndexOf.getValue(itemId), lockCap),
                 )
             }
         }
@@ -108,6 +119,13 @@ class TrayTriplesGenerator : ModeLevelGenerator<TrayTriplesState, TrayTriplesAct
         const val GENERATOR_VERSION: Int = 1
         const val GRID_COLS: Int = 5
         const val GRID_ROWS: Int = 4
+
+        /** First level that locks any item. */
+        const val LOCK_START = 3
+
+        /** Highest lock count any item can carry. */
+        const val MAX_LOCK = 2
+
         // 0x9E3779B97F4A7C15 wrapped to a signed Long.
         private const val SPLITMIX_GAMMA: Long = -7046029254386353131L
     }

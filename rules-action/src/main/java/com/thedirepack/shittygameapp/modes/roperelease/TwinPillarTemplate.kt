@@ -4,12 +4,20 @@ package com.thedirepack.shittygameapp.modes.roperelease
  * Authored template: two floor-standing pillars with a central gap. The payload
  * falls between the pillar tops into a receiver seated in the gap. Optional
  * floating decoy blocks sit well to the side of the drop line, above the pillars.
+ *
+ * Hazards are spike strips on the pillar tops, always outside the gap: a payload
+ * falling down the drop line never touches them, while a payload nudged sideways
+ * onto a pillar dies instead of resting on it.
  */
 class TwinPillarTemplate : RopeTemplate {
 
     override val name: String = "twin_pillar"
 
-    override fun layout(rng: RopeDeterministicRandom, jitterScale: Double): RopeReleaseState {
+    override fun layout(
+        rng: RopeDeterministicRandom,
+        jitterScale: Double,
+        hazardTier: Int,
+    ): RopeReleaseState {
         val dropX = RopeLayout.DROP_X
         val gapCenter = jitter(rng, dropX, units(2), jitterScale)
         val gapHalf = jitter(rng, units(10), units(2), jitterScale)
@@ -41,6 +49,14 @@ class TwinPillarTemplate : RopeTemplate {
             RopeCollectible("star_2", dropX, units(76)),
             RopeCollectible("star_3", dropX, units(112)),
         )
+        val spikes = if (hazardTier == HAZARD_NONE) {
+            emptyList()
+        } else {
+            listOf(
+                RopeSpike("spike_pillar_left", units(4), pillarTop - units(3), gapCenter - gapHalf, pillarTop),
+                RopeSpike("spike_pillar_right", gapCenter + gapHalf, pillarTop - units(3), units(96), pillarTop),
+            )
+        }
         return RopeReleaseState(
             world = RopeWorld(
                 bounds = RopeLayout.BOUNDS,
@@ -48,6 +64,7 @@ class TwinPillarTemplate : RopeTemplate {
                 receiver = receiver,
                 anchors = anchors,
                 collectibles = collectibles,
+                spikes = spikes,
             ),
             joints = joints,
             payload = RopePayload(dropX, units(18)),
