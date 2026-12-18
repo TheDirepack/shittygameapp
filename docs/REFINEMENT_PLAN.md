@@ -72,3 +72,19 @@ The reference experiments used a limited set of levels and versions. Choose orig
 - Cover the changed rules with focused tests for invalid actions, boundary conditions, terminal states, deterministic replay and snapshots. Replay finite generator witnesses through the real controller over the project's required seed range.
 - Run the full project verification command in [AGENTS.md](../AGENTS.md) before considering integration complete. Report any failure and distinguish automated tests from actual device play.
 - Reassess priorities after each playable slice. Keep the selector limited to modes whose full loop is usable.
+
+## Status — 2026-12-18
+
+Phases 1–5 are delivered: every mode in `StandardGameRegistry` now has a playable Compose
+slice, so the selector is no longer limited to a subset.
+
+- **19 playable games** through `AppGameRegistry`: Ant Art, Stack Sort, Sand Blocks, Sandtrix, Tower War, Flow Connect, Block Exit, Arrow Escape, Shape Board, Tray Triples, Parking Loop, Rope Release, Collect Run, Crowd Lanes, Merge Drop, Region Logic, Pixel Blaster, Cargo Sort, Scene Fix.
+- **Programmatic difficulty**: `DifficultyCurve` + `RankedLevelGenerator` evaluate a bounded candidate pool and select the level closest to the curve target; `WitnessDifficultyEvaluator` combines witness shape, mode-specific state complexity and, where it matters, an actual simulation (`LevelSimulator` / `BoundedActionSearch` / `GreedyPolicySimulator`, with `slackMetric` for endless modes). Live tier pills render in `ModeTopBar`.
+- **Playability proof**: `VerifiedLevelGenerator` only emits levels its simulator proves playable (`WinRequired` for finite modes, `SurviveSteps` for endless ones); the access path is documented in [SESSION_API.md](SESSION_API.md).
+- **Difficulty mechanics**: frozen arrows (`arrow_escape`), locked tiles (`tray_triples`), frozen blocks/trays (`block_exit`, `sand_blocks`), mystery layers (`stack_sort`), obstacle cells and level-scaled starting tiles (`merge_drop`), buoyancy bubbles and spike hazards (`rope_release`), level-scaled clue removal (`region_logic`).
+- **Verification**: 1262+ tests across 16 modules plus `:app:lintDebug` and `:app:assembleDebug`; live emulator checks per game are recorded in [VERIFICATION.md](VERIFICATION.md).
+
+Remaining known gaps (tracked, not blocking):
+
+- Rope Release bubbles/spikes have not been observed live (reaching the hazard tier needs 13 consecutive rope wins); the rules, tier scheduling and witness solvability are covered by tests.
+- Mid-run snapshot codecs exist for the early slices; newer games rely on level restart plus the session factory rather than a mid-run codec.

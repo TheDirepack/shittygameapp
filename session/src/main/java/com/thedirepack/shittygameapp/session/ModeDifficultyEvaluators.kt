@@ -40,6 +40,9 @@ import com.thedirepack.shittygameapp.modes.mergedrop.MergeDropState
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseAction
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseGenerator
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseState
+import com.thedirepack.shittygameapp.modes.scenefix.SceneFixAction
+import com.thedirepack.shittygameapp.modes.scenefix.SceneFixGenerator
+import com.thedirepack.shittygameapp.modes.scenefix.SceneFixState
 import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardAction
 import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardGenerator
 import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardMode
@@ -214,6 +217,29 @@ val regionLogicEvaluator: LevelDifficultyEvaluator<RegionLogicState, RegionLogic
         stateComplexity = { st ->
             val empty = st.cells.count { it == 0 }.toDouble()
             (empty / REGION_LOGIC_CELLS).coerceIn(0.0, 1.0)
+        },
+    )
+
+/**
+ * scene_fix difficulty: fixes to complete relative to the mistakes the player may
+ * make, plus the number of decoy tools and regions on offer. The witness is verified
+ * by the generator (a failed template fails fast), so the decoy/ratio signals are the
+ * whole story.
+ */
+val sceneFixEvaluator: LevelDifficultyEvaluator<SceneFixState, SceneFixAction> =
+    WitnessDifficultyEvaluator(
+        actionScale = 8.0,
+        actionWeight = 0.40,
+        workWeight = 0.0,
+        complexityWeight = 0.60,
+        stateComplexity = { st ->
+            val fixFactor = (st.fixes.size - 2.0) / 5.0
+            val mistakeTightness = (3.0 - st.maxMistakes) / 2.0
+            val decoyFactor = ((st.tools.size + st.regions.size - st.fixes.size * 2) / 6.0)
+                .coerceIn(0.0, 1.0)
+            (fixFactor.coerceIn(0.0, 1.0) * 0.35 +
+                mistakeTightness.coerceIn(0.0, 1.0) * 0.35 +
+                decoyFactor * 0.30).coerceIn(0.0, 1.0)
         },
     )
 
@@ -405,6 +431,12 @@ val ropeReleaseEvaluator: LevelDifficultyEvaluator<RopeReleaseState, RopeRelease
         poolSize: Int = 8,
     ): RankedLevelGenerator<CargoSortState, CargoSortAction> =
         RankedLevelGenerator(CargoSortGenerator(), cargoSortEvaluator, curve, poolSize)
+
+    fun rankedSceneFixGenerator(
+        curve: DifficultyCurve = SawtoothDifficultyCurve(),
+        poolSize: Int = 10,
+    ): RankedLevelGenerator<SceneFixState, SceneFixAction> =
+        RankedLevelGenerator(SceneFixGenerator(), sceneFixEvaluator, curve, poolSize)
 
     fun rankedParkingLoopGenerator(
         curve: DifficultyCurve = SawtoothDifficultyCurve(),

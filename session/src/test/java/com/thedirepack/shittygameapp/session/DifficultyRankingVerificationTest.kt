@@ -20,6 +20,7 @@ import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicMode
 import com.thedirepack.shittygameapp.modes.regionlogic.RegionLogicSolver
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseGenerator
 import com.thedirepack.shittygameapp.modes.roperelease.RopeReleaseMode
+import com.thedirepack.shittygameapp.modes.scenefix.SceneFixMode
 import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardMode
 import com.thedirepack.shittygameapp.modes.shapeboard.ShapeBoardPlacer
 import com.thedirepack.shittygameapp.modes.traytriples.TrayTriplesGenerator
@@ -267,6 +268,16 @@ class DifficultyRankingVerificationTest {
         val early = (0..2).map { ranked.generateRanked(9304L, it).metrics.score }.average()
         val late = (7..9).map { ranked.generateRanked(9304L, it).metrics.score }.average()
         assertTrue("Expected late cargo_sort difficulty ($late) > early ($early)", late > early)
+    }
+
+    @Test
+    fun sceneFixRankedLevelsReplayWinsAndAreDeterministic() {
+        val ranked = ModeDifficultyEvaluators.rankedSceneFixGenerator(MonotonicDifficultyCurve(), poolSize = 6)
+        verifyRankedMode(
+            mode = SceneFixMode(),
+            ranked = ranked,
+            seed = 10405L,
+        )
     }
 
     private fun <S : ModeState, A, C> verifyRankedMode(
