@@ -52,12 +52,13 @@ class MergeDropGenerator : ModeLevelGenerator<MergeDropState, MergeDropAction> {
         var nextItemId = 1L
         val slidePolicy = MergeDropSlidePolicy()
         repeat(initialTileCount(levelIndex)) {
-            // A spawn that would leave no legal slide is skipped, so a crowded level is
-            // still playable; the rng stream only advances on committed spawns.
+            // The rng advances on every draw so each iteration proposes a fresh cell; a
+            // spawn that would leave no legal slide is skipped (only the board is
+            // discarded), so a crowded level stays playable and later tiles still land.
             val spawn = MergeDropSpawnPolicy.spawn(board, rng, nextItemId) ?: return@repeat
+            rng = spawn.rng
             if (slidePolicy.hasLegalMove(spawn.board, spawn.nextItemId)) {
                 board = spawn.board
-                rng = spawn.rng
                 nextItemId = spawn.nextItemId
             }
         }

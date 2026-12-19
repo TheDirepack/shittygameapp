@@ -45,6 +45,17 @@
     <string name="mode_pixel_blaster_desc">Dispatch colored blasters onto the belt to blast matching pixels.</string>
     <string name="mode_cargo_sort_title">Cargo Sort</string>
     <string name="mode_cargo_sort_desc">Release colored boxes onto the loop to fill every receiver demand.</string>
+    <string name="mode_scene_fix_title">Scene Fix</string>
+    <string name="mode_scene_fix_desc">Repair the scene with the right tool on the right spot before mistakes run out.</string>
+
+    <string name="scene_fix_fixes">Fixes: %1$d/%2$d</string>
+    <string name="scene_fix_mistakes">Mistakes: %1$d/%2$d</string>
+    <string name="scene_fix_tools">Tools</string>
+    <string name="scene_fix_hint">Pick a tool, then tap the region it belongs to.</string>
+    <string name="scene_fix_reset">Reset scene</string>
+    <string name="scene_fix_repaired">Scene repaired!</string>
+    <string name="scene_fix_broken">Too many mistakes</string>
+    <string name="scene_fix_selected">Selected: %1$s</string>
 
     <string name="cargo_sort_loop">Loop</string>
     <string name="cargo_sort_demand">Demand left: %1$d</string>

@@ -75,8 +75,7 @@ The reference experiments used a limited set of levels and versions. Choose orig
 
 ## Status — 2026-12-18
 
-Phases 1–5 are delivered: every mode in `StandardGameRegistry` now has a playable Compose
-slice, so the selector is no longer limited to a subset.
+The Android hub offers 19 playable Compose games. The app and session registries have different lineups.
 
 - **19 playable games** through `AppGameRegistry`: Ant Art, Stack Sort, Sand Blocks, Sandtrix, Tower War, Flow Connect, Block Exit, Arrow Escape, Shape Board, Tray Triples, Parking Loop, Rope Release, Collect Run, Crowd Lanes, Merge Drop, Region Logic, Pixel Blaster, Cargo Sort, Scene Fix.
 - **Programmatic difficulty**: `DifficultyCurve` + `RankedLevelGenerator` evaluate a bounded candidate pool and select the level closest to the curve target; `WitnessDifficultyEvaluator` combines witness shape, mode-specific state complexity and, where it matters, an actual simulation (`LevelSimulator` / `BoundedActionSearch` / `GreedyPolicySimulator`, with `slackMetric` for endless modes). Live tier pills render in `ModeTopBar`.

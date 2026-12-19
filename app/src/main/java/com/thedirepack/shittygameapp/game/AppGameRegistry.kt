@@ -29,6 +29,7 @@ import com.thedirepack.shittygameapp.ui.RegionLogicScreen
 import com.thedirepack.shittygameapp.ui.RopeReleaseScreen
 import com.thedirepack.shittygameapp.ui.SandBlocksScreen
 import com.thedirepack.shittygameapp.ui.SandtrixScreen
+import com.thedirepack.shittygameapp.ui.SceneFixScreen
 import com.thedirepack.shittygameapp.ui.ShapeBoardScreen
 import com.thedirepack.shittygameapp.ui.StackSortScreen
 import com.thedirepack.shittygameapp.ui.TowerWarScreen
@@ -514,6 +515,51 @@ object AppGameRegistry {
                 // Two receiver pads on the ring.
                 drawRoundRect(Color(0xFF42A5F5), Offset(c.x + r - 9f, c.y - 9f), Size(18f, 18f), CornerRadius(5f, 5f))
                 drawRoundRect(Color(0xFFAB47BC), Offset(c.x - r - 9f, c.y - 9f), Size(18f, 18f), CornerRadius(5f, 5f))
+            },
+        ),
+        SimpleGamePlugin(
+            mode = PlayableMode.SCENE_FIX,
+            category = GameCategory.PUZZLE,
+            accentColor = Color(0xFF9575CD),
+            vmClass = SceneFixViewModel::class.java,
+            render = { vm, onBack -> SceneFixScreen(viewModel = vm, onBack = onBack) },
+            previewDrawer = {
+                val w = size.width
+                val h = size.height
+                drawRect(Color(0xFF201A16))
+                // Dark scene grid.
+                val cell = w * 0.13f
+                val startX = (w - cell * 5) / 2f
+                val startY = h * 0.08f
+                for (r in 0 until 5) {
+                    for (c in 0 until 5) {
+                        drawRoundRect(
+                            color = Color(0xFF2B241E),
+                            topLeft = Offset(startX + c * cell + 2f, startY + r * cell + 2f),
+                            size = Size(cell - 4f, cell - 4f),
+                            cornerRadius = CornerRadius(4f, 4f),
+                        )
+                    }
+                }
+                // Ghost outlines: a sun cross to draw and a window rect to draw.
+                val sunX = startX + cell * 2.5f
+                val sunY = startY + cell * 1.5f
+                val arm = cell * 0.55f
+                drawLine(Color(0xFF4FC3F7), Offset(sunX - arm, sunY), Offset(sunX + arm, sunY), strokeWidth = 5f, cap = StrokeCap.Round)
+                drawLine(Color(0xFF4FC3F7), Offset(sunX, sunY - arm), Offset(sunX, sunY + arm), strokeWidth = 5f, cap = StrokeCap.Round)
+                drawRect(Color(0xFFFFB74D), Offset(startX + cell * 3.0f, startY + cell * 3.0f), Size(cell * 1.5f, cell * 1.1f), style = Stroke(width = 5f))
+                // A mistake smudge.
+                drawLine(Color(0xFF5D4037), Offset(startX + cell * 0.5f, startY + cell * 3.4f), Offset(startX + cell * 1.5f, startY + cell * 4.3f), strokeWidth = 6f, cap = StrokeCap.Round)
+                // Tool chips: pencil, eraser, place item.
+                val chipColors = listOf(Color(0xFFFDD835), Color(0xFFECEFF1), Color(0xFF26A69A))
+                for (i in 0 until 3) {
+                    drawRoundRect(
+                        color = chipColors[i],
+                        topLeft = Offset(w * (0.18f + i * 0.24f), h * 0.78f),
+                        size = Size(w * 0.16f, h * 0.13f),
+                        cornerRadius = CornerRadius(8f, 8f),
+                    )
+                }
             },
         ),
     )

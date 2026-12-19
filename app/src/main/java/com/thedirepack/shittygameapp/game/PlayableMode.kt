@@ -27,6 +27,7 @@ enum class PlayableMode(
     REGION_LOGIC("region_logic", R.string.mode_region_logic_title, R.string.mode_region_logic_desc),
     PIXEL_BLASTER("pixel_blaster", R.string.mode_pixel_blaster_title, R.string.mode_pixel_blaster_desc),
     CARGO_SORT("cargo_sort", R.string.mode_cargo_sort_title, R.string.mode_cargo_sort_desc),
+    SCENE_FIX("scene_fix", R.string.mode_scene_fix_title, R.string.mode_scene_fix_desc),
     ;
 
     companion object {

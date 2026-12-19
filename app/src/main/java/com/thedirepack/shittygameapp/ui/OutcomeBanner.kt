@@ -24,6 +24,7 @@ fun OutcomeBanner(
     onNextLevel: () -> Unit,
     onRestart: () -> Unit,
     modifier: Modifier = Modifier,
+    wonText: String? = null,
     lostText: String? = null,
     showNextOnWin: Boolean = true,
 ) {
@@ -41,7 +42,11 @@ fun OutcomeBanner(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (won) stringResource(R.string.outcome_won) else (lostText ?: stringResource(R.string.outcome_lost)),
+                text = if (won) {
+                    wonText ?: stringResource(R.string.outcome_won)
+                } else {
+                    lostText ?: stringResource(R.string.outcome_lost)
+                },
                 style = MaterialTheme.typography.titleMedium,
             )
             if (won && showNextOnWin) {
