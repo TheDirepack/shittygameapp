@@ -2,7 +2,7 @@
 
 # Shitty Game App
 
-A native Android minigame app built with Kotlin and Jetpack Compose Material 3. The playable `ant_art` prototype uses interchangeable procedural level generators and generic vector/pixel presentation. The backend also contains 18 registered game-mode implementations with shared mechanics, deterministic generation, restore, and session replay.
+A native Android minigame app built with Kotlin and Jetpack Compose Material 3. The hub offers 19 playable offline games, from the original `ant_art` prototype to Scene Fix, each with seeded procedural levels and generic vector/pixel presentation. The rules live in pure Kotlin modules with shared mechanics, deterministic generation, restore, and session replay.
 
 ## Getting started
 
@@ -23,7 +23,7 @@ No application secrets or `.env` file are required.
 ### Build and verify
 
 ```bash
-./gradlew :game-core:test :level-generation:test :media:test :wfc:test :mechanics-grid:test :mechanics-drop:test :mechanics-merge:test :mechanics-transfer:test :mechanics-dispatch:test :mechanics-transport:test :rules-board:test :rules-flow:test :rules-action:test :session:test :verification:test :app:lintDebug :app:assembleDebug
+./gradlew :game-core:test :level-generation:test :media:test :wfc:test :mechanics-grid:test :mechanics-drop:test :mechanics-merge:test :mechanics-transfer:test :mechanics-dispatch:test :mechanics-transport:test :rules-board:test :rules-flow:test :rules-action:test :session:test :verification:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
@@ -51,10 +51,13 @@ adb shell am start -n com.thedirepack.shittygameapp/.MainActivity
 - `session/` — Explicit game registry, sessions, restore, and progress integration.
 - `verification/` — Independent black-box contract and seed-corpus tests.
 - `docs/PROTOTYPE_API.md` — Contracts between the independently implemented modules.
+- `docs/REFINEMENT_PLAN.md` — Delivered phases, current status, and known gaps.
+- `docs/VERIFICATION.md` — Latest test totals and per-game emulator checks.
+- `docs/reference/` — Gameplay observations from reference games.
 - `docs/ASSET_REQUESTS.md` — Optional image-generation prompts; no assets are required for the prototype.
 - `docs/MEDIA_API.md` and `docs/WFC_API.md` — Media conversion and WFC contracts.
 - `gradle/libs.versions.toml` — canonical dependency and plugin versions.
-- `.github/workflows/android.yml` — lint and debug build CI.
+- `.github/workflows/android.yml` — lint, unit tests, and debug build CI.
 - `AGENTS.md` — project-specific agent conventions and verification commands.
 
 ## Agent skills and memory

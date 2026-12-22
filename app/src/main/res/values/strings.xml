@@ -2,8 +2,6 @@
 <resources>
     <string name="app_name">Shitty Game App</string>
     <string name="mode_hub_title">Minigames</string>
-    <string name="mode_hub_subtitle">Choose a playable mode. Progress saves locally per mode.</string>
-    <string name="play_mode">Play</string>
     <string name="back_to_modes">Modes</string>
     <string name="back_to_modes_cd">Back to mode selector</string>
     <string name="restart_level_cd">Restart level</string>
@@ -50,19 +48,15 @@
 
     <string name="scene_fix_fixes">Fixes: %1$d/%2$d</string>
     <string name="scene_fix_mistakes">Mistakes: %1$d/%2$d</string>
-    <string name="scene_fix_tools">Tools</string>
     <string name="scene_fix_hint">Pick a tool, then tap the region it belongs to.</string>
     <string name="scene_fix_reset">Reset scene</string>
     <string name="scene_fix_repaired">Scene repaired!</string>
     <string name="scene_fix_broken">Too many mistakes</string>
-    <string name="scene_fix_selected">Selected: %1$s</string>
 
-    <string name="cargo_sort_loop">Loop</string>
     <string name="cargo_sort_demand">Demand left: %1$d</string>
     <string name="cargo_sort_queued">Queued: %1$d</string>
     <string name="cargo_sort_release">Release</string>
     <string name="cargo_sort_hint">Tap a source to release its next batch, then run the loop.</string>
-    <string name="cargo_sort_delivered">Delivered!</string>
 
     <string name="pixel_blaster_pixels">Pixels: %1$d</string>
     <string name="pixel_blaster_queue">Queue: %1$d</string>
@@ -71,23 +65,14 @@
     <string name="pixel_blaster_hint">Tap Dispatch to load the next blaster, then Step to run the belt.</string>
     <string name="pixel_blaster_step">Step</string>
     <string name="pixel_blaster_auto">Auto: on</string>
-    <string name="pixel_blaster_cleared">Board cleared!</string>
     <string name="pixel_blaster_stuck">No blaster can fire</string>
 
     <string name="region_logic_clues">Clues: %1$d</string>
     <string name="region_logic_filled">Filled: %1$d/16</string>
     <string name="region_logic_hint">Tap a cell, then tap a digit. Clues are locked.</string>
-    <string name="region_logic_solved">Solved!</string>
     <string name="region_logic_erase">Erase</string>
 
-    <string name="level_title">Level %1$d</string>
     <string name="pixels_remaining">%1$d pixels left</string>
-    <string name="section_queue">Queue</string>
-    <string name="section_queue_count">Queue (%1$d)</string>
-    <string name="queue_hint">Tap the glowing front source to send it.</string>
-    <string name="slots_full_hint">Slots full — wait or tap Step</string>
-    <string name="section_slots">Active slots</string>
-    <string name="section_slots_count">Active slots (%1$d/%2$d)</string>
     <string name="auto_on">Auto: on</string>
     <string name="auto_off">Auto: off</string>
     <string name="step_now">Step</string>
@@ -97,52 +82,24 @@
     <string name="outcome_won">Cleared!</string>
     <string name="outcome_lost">No moves left</string>
 
-    <string name="rope_stars">Stars: %1$d/%2$d</string>
-    <string name="rope_uncut">Ropes: %1$d</string>
-    <string name="rope_phase_suspended">Suspended</string>
-    <string name="rope_phase_swinging">Swinging</string>
-    <string name="rope_phase_falling">Falling</string>
-    <string name="rope_phase_captured">Captured!</string>
     <string name="rope_lost_bounds">Fell out of bounds</string>
     <string name="rope_lost_resting">Stopped on barrier</string>
     <string name="rope_lost_flight">Flight time expired</string>
     <string name="rope_hint">Swipe across ropes to cut</string>
-    <string name="rope_cut_button">Cut %1$s</string>
-    <string name="rope_cut_cd">Cut rope %1$s</string>
 
-    <string name="collect_mode_all">Collect All</string>
-    <string name="collect_mode_timed">Timed Score</string>
     <string name="collect_picked">Picked: %1$d/%2$d</string>
     <string name="collect_score_target">Score: %1$d/%2$d</string>
-    <string name="collect_time_left">Time: %1$dt</string>
     <string name="collect_size">Size %1$d</string>
-    <string name="collect_hint">Drag on the field or tap directions to steer.</string>
     <string name="collect_lost_time">Time ran out</string>
-    <string name="dir_up">Up</string>
-    <string name="dir_down">Down</string>
-    <string name="dir_left">Left</string>
-    <string name="dir_right">Right</string>
-    <string name="dir_stop">Stop</string>
 
     <string name="crowd_target_hp">Target HP: %1$d/%2$d</string>
-    <string name="crowd_barrier_progress">Barrier: %1$d/%2$d</string>
-    <string name="crowd_barrier_open">Barrier: OPEN</string>
     <string name="crowd_ammo">Ammo: %1$d</string>
-    <string name="crowd_lane_button">Lane %1$d</string>
-    <string name="crowd_fire_hold">Fire: ON</string>
-    <string name="crowd_fire_idle">Fire: OFF</string>
-    <string name="crowd_hint">Hold &amp; drag on the rail below or use lane/fire controls.</string>
-    <string name="crowd_rail_label">Hold &amp; drag to aim and fire</string>
     <string name="crowd_lost_ammo">Out of ammo</string>
 
-    <string name="stack_hint">Tap a source stack, then tap a matching or empty stack.</string>
-    <string name="stack_selected">Selected stack %1$d</string>
-    <string name="stack_none_selected">No stack selected</string>
     <string name="stack_cd">Stack %1$d with %2$d items</string>
 
     <string name="merge_score">Score: %1$d</string>
     <string name="merge_best_tile">Max tile: %1$d</string>
-    <string name="merge_hint">Swipe the board or use direction buttons to slide and merge.</string>
     <string name="sand_score">Score: %1$d</string>
     <string name="sand_clears">Clears: %1$d</string>
     <string name="sand_next">Next</string>

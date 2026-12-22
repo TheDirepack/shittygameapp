@@ -1,12 +1,12 @@
-# Verification report — 2026-12-17
+# Verification report — 2026-12-22
 
 ## Result
 
-- **1262 tests completed, 0 failures, 0 errors, 0 skipped.**
+- **1378 tests completed, 0 failures, 0 errors, 0 skipped.**
 - `:app:lintDebug` completed successfully.
 - `:app:assembleDebug` completed successfully and produced `app/build/outputs/apk/debug/app-debug.apk`.
 
-The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 68, level-generation 55, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 327, rules-flow 146, rules-action 285, session 56, verification 64, app 8.
+The test total was computed from the JUnit XML reports in each module's `build/test-results/test` (and `app/build/test-results/testDebugUnitTest`) directory after a complete repository run on the current checkout. Per module: game-core 75, level-generation 62, media 55, wfc 22, mechanics-grid 53, mechanics-drop 51, mechanics-merge 37, mechanics-transfer 10, mechanics-dispatch 11, mechanics-transport 12, rules-board 364, rules-flow 178, rules-action 317, session 59, verification 64, app 8. The emulator checks below are from 2026-12-14 to 2026-12-19 and were not repeated for this run.
 
 ## Command
 

@@ -95,7 +95,7 @@ class MergeDropViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun buildUiState(): MergeDropUiState {
         val st = session.controller.state
-        val scoreLong = st.score.toLong()
+        val scoreLong = st.score
         if (scoreLong > bestScore) {
             bestScore = progressStore.recordBestScore(PlayableMode.MERGE_DROP.id, scoreLong)
         }

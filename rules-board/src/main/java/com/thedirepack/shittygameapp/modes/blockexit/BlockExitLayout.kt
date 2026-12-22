@@ -145,8 +145,8 @@ internal object BlockExitLayoutBuilder {
                 placed = BlockExitPiece.of(newPieceId(), ColorId(color), required = true, pos) to exit
             }
             if (placed == null) return null
-            placedWithExit += placed!!
-            pieces += placed!!.first
+            placedWithExit += placed
+            pieces += placed.first
         }
 
         // Assign frozen ice counters on levelIndex >= 2 to later-exiting pieces.

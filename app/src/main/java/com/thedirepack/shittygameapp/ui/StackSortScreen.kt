@@ -134,7 +134,7 @@ fun StackSortScreen(
                             )
                             val tiltDeg by animateFloatAsState(
                                 targetValue = when {
-                                    isPouringSource && lastPour != null ->
+                                    isPouringSource ->
                                         if (lastPour.toIndex >= lastPour.fromIndex) 22f else -22f
                                     else -> 0f
                                 },
