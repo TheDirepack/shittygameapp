@@ -203,8 +203,8 @@ private fun SceneFixCanvas(
         },
     ) {
         val st = uiState.state
-        val cellW = size.width.toFloat() / st.width.coerceAtLeast(1)
-        val cellH = size.height.toFloat() / st.height.coerceAtLeast(1)
+        val cellW = size.width / st.width.coerceAtLeast(1)
+        val cellH = size.height / st.height.coerceAtLeast(1)
 
         // Base grid with a subtle checker so cell boundaries stay readable.
         for (r in 0 until st.height) {

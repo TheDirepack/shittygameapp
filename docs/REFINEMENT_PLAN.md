@@ -15,13 +15,9 @@ The reference studies inform design choices, not a claim of complete rule covera
 
 The reference experiments used a limited set of levels and versions. Choose original layouts, presentation and tuning. Treat any suggested mechanics below as project design choices until independently validated.
 
-## Current baseline
+## Baseline
 
-- `MainActivity` opens `AntArtScreen`; `GameViewModel` directly owns `AntArtGame`. The generic session registry contains additional rule implementations, but these are not presently exposed as playable Compose screens.
-- `ant_art` has seeded generation, a dispatch/work loop and local snapshot persistence. Complete its normal touch and progression loop first, as specified in [PROTOTYPE_API.md](PROTOTYPE_API.md).
-- `rope_release`, `collect_run`, `gate_battle`, `stack_sort` and `merge_drop` have domain implementations and generators. Their present contracts are in [GAME_MODES.md](GAME_MODES.md); their presence in the registry alone does not establish end-to-end playability.
-- Shared grid, transfer, dispatch and transport behavior belongs in the canonical modules described in [MECHANICS_API.md](MECHANICS_API.md). UI maps gestures to domain actions and does not own game rules.
-- The verification report describes a successful build and tests on 2026-12-11. It predates these gameplay observations and does not verify a new refinement.
+The phases below are the record of what was planned. All five are delivered; the Status section at the end describes what exists now.
 
 ## Phase 1 — Complete the playable foundation
 
@@ -73,7 +69,7 @@ The reference experiments used a limited set of levels and versions. Choose orig
 - Run the full project verification command in [AGENTS.md](../AGENTS.md) before considering integration complete. Report any failure and distinguish automated tests from actual device play.
 - Reassess priorities after each playable slice. Keep the selector limited to modes whose full loop is usable.
 
-## Status — 2026-12-18
+## Status — 2026-12-22
 
 The Android hub offers 19 playable Compose games. The app and session registries have different lineups.
 
@@ -81,7 +77,7 @@ The Android hub offers 19 playable Compose games. The app and session registries
 - **Programmatic difficulty**: `DifficultyCurve` + `RankedLevelGenerator` evaluate a bounded candidate pool and select the level closest to the curve target; `WitnessDifficultyEvaluator` combines witness shape, mode-specific state complexity and, where it matters, an actual simulation (`LevelSimulator` / `BoundedActionSearch` / `GreedyPolicySimulator`, with `slackMetric` for endless modes). Live tier pills render in `ModeTopBar`.
 - **Playability proof**: `VerifiedLevelGenerator` only emits levels its simulator proves playable (`WinRequired` for finite modes, `SurviveSteps` for endless ones); the access path is documented in [SESSION_API.md](SESSION_API.md).
 - **Difficulty mechanics**: frozen arrows (`arrow_escape`), locked tiles (`tray_triples`), frozen blocks/trays (`block_exit`, `sand_blocks`), mystery layers (`stack_sort`), obstacle cells and level-scaled starting tiles (`merge_drop`), buoyancy bubbles and spike hazards (`rope_release`), level-scaled clue removal (`region_logic`).
-- **Verification**: 1262+ tests across 16 modules plus `:app:lintDebug` and `:app:assembleDebug`; live emulator checks per game are recorded in [VERIFICATION.md](VERIFICATION.md).
+- **Verification**: 1378 tests across 16 modules plus `:app:lintDebug` and `:app:assembleDebug`; live emulator checks per game are recorded in [VERIFICATION.md](VERIFICATION.md).
 
 Remaining known gaps (tracked, not blocking):
 
